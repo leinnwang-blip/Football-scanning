@@ -20,7 +20,6 @@ h1{font-size:clamp(21px,4vw,30px);margin:0}
 button,select{font:inherit;color:#fff;background:#263945;border:1px solid #536571;border-radius:12px;min-height:44px;padding:10px 14px}
 button{font-weight:650;cursor:pointer}
 button.primary{background:#187b59;border-color:#29956e}
-button.choice{background:#2c4a63;border-color:#4f7ea3}
 button:disabled{opacity:.5}
 label{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:13px}
 .stage{background:#0b151b;border-radius:14px;min-height:clamp(270px,54vh,600px);display:flex;align-items:center;justify-content:center;padding:10px;overflow:hidden}
@@ -35,32 +34,30 @@ svg{width:100%;height:auto;max-height:62vh;display:block}
 .dot.mate{background:#5aa9ff}
 .tri{display:inline-block;width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:13px solid var(--gold);margin-right:5px;vertical-align:-2px}
 .hidden{display:none!important}
-#choices{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:10px}
-#feedback{font-size:14px;line-height:1.6}
-.bar{height:8px;background:#334155;border-radius:4px;overflow:hidden;margin:2px 0 8px}
-.bar>i{display:block;height:100%;background:#22c55e}
-.good{color:#4ade80}.ok{color:#facc15}.bad{color:#f87171}
+#feedback{font-size:14px;line-height:1.7}
 @media(max-width:600px){main{padding:10px}.toolbar>*{flex:1}.toolbar label{flex-basis:100%}.stage{min-height:55vh}.panel{padding:10px}}
 </style>
 </head>
 <body>
 <main>
 <header>
- <div><h1>Ian Attacking Decision Trainer</h1><div class="sub">SCAN → DECIDE → TALK · 陪练模式</div></div>
- <span class="pill">iPad / iPhone · V3</span>
+ <div><h1>Ian Attacking Decision Trainer</h1><div class="sub">SCAN → DECIDE · 陪练模式</div></div>
+ <span class="pill">iPad / iPhone · V3.2</span>
 </header>
 
 <section class="panel toolbar">
- <label>难度
-  <select id="level"><option value="all">全部</option><option value="1">Level 1 · 单一压力</option><option value="2">Level 2 · 多人 + 空间</option><option value="3">Level 3 · 动态防守</option></select>
+ <label>训练等级
+  <select id="level">
+   <option value="all">全部(18 个模板)</option>
+   <option value="1">Level 1 · 识别压力与空间(6)</option>
+   <option value="2">Level 2 · 传球、突破与直接推进(6)</option>
+   <option value="3">Level 3 · 动态防守与比赛判断(6)</option>
+  </select>
  </label>
- <label>局面显示(球飞行时间)
-  <select id="duration"><option value="1500">1.5 秒</option><option value="2000" selected>2 秒</option><option value="3000">3 秒</option><option value="4000">4 秒</option></select>
+ <label>场景切换间隔(±随机抖动)
+  <select id="gap"><option value="2000">2 秒</option><option value="3000">3 秒</option><option value="4000" selected>4 秒</option><option value="5000">5 秒</option><option value="6000">6 秒</option><option value="8000">8 秒</option></select>
  </label>
- <label>场景间隔(隐藏 → 下一场景,±随机)
-  <select id="gap"><option value="5000">5 秒</option><option value="8000" selected>8 秒</option><option value="12000">12 秒</option><option value="15000">15 秒</option></select>
- </label>
- <label><input type="checkbox" id="sound" checked> 场景出现时提示音(传球信号)</label>
+ <label><input type="checkbox" id="sound" checked> 切换提示音</label>
  <button class="primary" id="play">▶ 自动播放</button>
  <button id="pause" disabled>Ⅱ 暂停</button>
  <button id="reveal" disabled>揭晓 / 复盘</button>
@@ -69,113 +66,213 @@ svg{width:100%;height:auto;max-height:62vh;display:block}
 </section>
 
 <section class="panel">
- <div class="meta"><span class="pill" id="number">READY</span><span id="status">点击「自动播放」,系统将按间隔自动生成随机进攻局面</span><span id="counter">0 场</span></div>
+ <div class="meta"><span class="pill" id="number">READY</span><span id="status">点击「自动播放」,场景将按间隔自动切换</span><span id="counter">0 场</span></div>
  <div class="stage">
-  <div id="placeholder" class="placeholder"><strong>READY</strong>自动倒计时 3·2·1 → 局面出现(此刻传球)→ Ian 扫描 → 局面隐藏 → Ian 接球处理</div>
+  <div id="placeholder" class="placeholder"><strong>READY</strong>场景自动连续切换,大人按需要传球</div>
   <div id="pitch" class="pitch hidden"></div>
  </div>
- <div class="legend"><span><i class="dot"></i> Ian</span><span><i class="dot mate"></i> 队友</span><span><i class="tri"></i> 防守者</span><span>虚线 = 防守者移动方向</span></div>
+ <div class="legend"><span><i class="dot"></i> Ian(接球位置)</span><span><i class="dot mate"></i> 队友</span><span><i class="tri"></i> 防守者</span><span>虚线 = 防守者移动方向</span></div>
 </section>
 
 <section class="panel hidden" id="feedbackBox"><div id="feedback"></div></section>
-<div class="hint">用法:大人陪练。点「自动播放」后,系统按设定间隔(带随机抖动)自动循环:倒计时 3·2·1 → 随机局面出现并发出提示音(大人此刻传球)→ Ian 在球飞行时扫描 → 局面隐藏 → Ian 接球并处理球 → 间隔后自动进入下一场景。想聊某一球,在局面隐藏后点「揭晓 / 复盘」(自动循环会暂停),聊完点「下一个 / 继续」。没有对错评分,可行选项以教练判断为准。</div>
+<div class="hint">用法:大人陪练。点「自动播放」后,场景按设定间隔(带随机抖动)直接切换,没有倒计时和空白间隙。每个场景由模板 + 随机位置/距离/防守者移动方向生成,并经过足球逻辑检查(传球线路、队友盯防、正前方封堵等)。想聊当前这一球,点「揭晓 / 复盘」(自动切换会暂停),聊完点「下一个 / 继续」。没有对错评分,参考选择只是提示,以教练判断为准。</div>
 </main>
 <script>
-// ---------- 常量(坐标系 280x340,进攻方向朝上,球门在 y=4;1 米 ≈ 7 单位) ----------
-const M = 7, W = 280, H = 340;
-const GL = {x:114.5, y:4}, GR = {x:165.5, y:4}, GC = {x:140, y:4};
-const $ = id => document.getElementById(id);
-const clamp = (v,a=0,b=1) => Math.max(a, Math.min(b, v));
-const dist = (a,b) => Math.hypot(a.x-b.x, a.y-b.y);
-const rnd = (a,b) => a + Math.random()*(b-a);
+// ===LOGIC START (无 DOM 依赖,可单独测试)===
+// 坐标系 280x340,进攻方向朝上,球门在 y=4;Ian 接球位置固定 (140,210);1 米 ≈ 7 单位
+const W=280, H=340, IAN={x:140,y:210}, GOALPT={x:140,y:40};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const pk=r=>rnd(r[0],r[1]);
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 function segDist(p,a,b){
   const dx=b.x-a.x, dy=b.y-a.y, L=dx*dx+dy*dy;
-  let t = L ? ((p.x-a.x)*dx+(p.y-a.y)*dy)/L : 0; t = clamp(t);
+  let t=L?((p.x-a.x)*dx+(p.y-a.y)*dy)/L:0; t=clamp(t,0,1);
   return Math.hypot(p.x-(a.x+t*dx), p.y-(a.y+t*dy));
 }
-function dirName(from, p){ // 相对 Ian 的方位(前=屏幕上方)
-  const dx=p.x-from.x, dy=p.y-from.y, fb = dy>18?'后':dy<-18?'前':'', lr = dx<-18?'左':dx>18?'右':'';
-  return (lr+fb) ? (fb && lr ? lr+fb+'方' : (lr||fb)+(lr?'侧':'方')) : '身边';
-}
+// 方位:相对 Ian 的角度(度),0=正前,正=右,负=左
+const ZONES={F:[-12,12],FR:[28,62],R:[78,102],BR:[118,152],B:[168,192],BL:[-152,-118],L:[-102,-78],FL:[-62,-28]};
+const zr=z=>Array.isArray(z)?z:ZONES[z];
+const polar=(ang,d)=>{ const a=ang*Math.PI/180; return {x:IAN.x+d*Math.sin(a), y:IAN.y-d*Math.cos(a)}; };
 
-// ---------- 局面生成 ----------
-let lastSig = null;
-function genScene(level){
-  const ian = {x:rnd(95,185), y:rnd(110,240)};
-  const nD = level===1 ? 1 : level===2 ? 2+(Math.random()<.5?1:0) : 3+(Math.random()<.5?1:0);
-  const nM = level===1 ? 2 : 3;
-  const mates=[], defs=[];
-  const all = () => [ian,...mates,...defs];
-  const place = (list, extra, minD) => {
-    for(let i=0;i<80;i++){
-      const p={x:rnd(22,258), y:rnd(24,300)};
-      if(all().every(q=>dist(p,q)>minD)){ list.push({...p,...extra}); return true; }
-    } return false;
-  };
-  // 压迫者:距 Ian 2~9 米,任意方向
-  const a=rnd(0,Math.PI*2), pd=rnd(2,9)*M;
-  const press = {x:clamp(ian.x+Math.cos(a)*pd,12,268), y:clamp(ian.y+Math.sin(a)*pd,12,328)};
-  if(level===3){ // 动态:压迫者朝 Ian 逼近
-    const k=0.55; press.m=[press.x+(ian.x-press.x)*k, press.y+(ian.y-press.y)*k];
-  }
-  defs.push(press);
-  while(defs.length<nD){
-    const extra={}; const before=defs.length;
-    place(defs,extra,30);
-    if(defs.length===before) break;
-    if(level===3 && Math.random()<0.6){ // 横向/纵向移动
-      const d=defs[defs.length-1], ang=rnd(0,Math.PI*2), len=rnd(35,60);
-      d.m=[clamp(d.x+Math.cos(ang)*len,12,268), clamp(d.y+Math.sin(ang)*len,12,328)];
-    }
-  }
-  for(let i=0;i<nM;i++) place(mates,{n:'ABCD'[i]},34);
-  mates.forEach((m,i)=>m.n='ABCD'[i]);
-  return {level, ian, mates, defs};
-}
-// 防守者“决策时刻”的有效位置:移动型取路径中点
-const eff = d => d.m ? {x:(d.x+d.m[0])/2, y:(d.y+d.m[1])/2} : {x:d.x,y:d.y};
+// ---------- 模板:元素 = 防守者(数量/位置/状态)+ 队友(数量/位置)+ 进攻空间 + 路线状态 ----------
+// defs[]:z 方位区 / d 距离区间(单位);st: static 静止 | press 逼近 | rush 快速上抢 | lateral 横向移动(dir,len);
+//        mark:i = 紧贴队友 i 盯防
+// mates[]:z 方位区 / d 距离区间
+// opts[]:参考选择(main=首选)。k:'pass'(mate)或 'dribble'(ang 角度区间,len 距离区间)
+// risky[]:需要留意的选择。check:'marked'(被盯防)| 'blocked'(被堵)| 'tight'(狭窄)| 无
+// front:'clear'(正前方向球门无人)| 'blocked'(正前方被封堵)
+const T_S02={id:'S02',l:1,nomirror:true,n:'左侧逼抢,右侧开放',kind:'观察重点',focus:'是否识别右侧空间,而不是习惯性向左转身?',
+ defs:[{z:'L',d:[42,58]}],mates:[{z:[22,42],d:[95,125]}],
+ opts:[{k:'dribble',ang:[58,82],len:[60,75],main:1,label:'向右带球摆脱',note:'右侧有突破通道,背离压力方向。'},{k:'pass',mate:0,label:'传给 A(右前方)',note:'队友在右前方,线路没有被封。'}],
+ ask:['压力来自哪一边?','你习惯往哪边转?这次应该往哪边?']};
+const scenarios=[
+// ===== Level 1:识别压力与空间(防守者全部静止)=====
+{id:'S01',l:1,n:'身后逼抢,前方开放',kind:'观察重点',focus:'是否意识到身后压力?能否利用前方空间?',
+ defs:[{z:'B',d:[38,52]}],mates:[{z:'FL',d:[85,115]}],front:'clear',
+ opts:[{k:'dribble',ang:[-8,8],len:[70,90],main:1,label:'带球向正前方推进',note:'身后有压力,但正前方开放,可以顺势向前。'},{k:'pass',mate:0,label:'传给 A(左前方)',note:'队友在左前方,可以一脚出球。'}],
+ ask:['接球前你知道身后有人吗?','前面哪里是空的?']},
+T_S02,
+{...T_S02,id:'S03',nomirror:false,forceMirror:true,noSwap:true,n:'右侧逼抢,左侧开放',focus:'能否向左摆脱,或者将球传给队友?',
+ opts:[{k:'dribble',ang:[58,82],len:[60,75],main:1,label:'向左带球摆脱',note:'左侧开放,背离压力。'},{k:'pass',mate:0,label:'传给 A(左前方)',note:'队友在左前方,可以直接出球。'}],
+ ask:['压力在哪边?','空间在哪边?你选带球还是传球?']},
+{id:'S04',l:1,n:'正前方防守,侧面有空间',kind:'观察重点',focus:'是否能识别正面推进受阻?',
+ defs:[{z:'F',d:[58,80]}],mates:[{z:'L',d:[75,95]}],front:'blocked',
+ opts:[{k:'dribble',ang:[32,55],len:[60,80],main:1,label:'向右侧通道推进',note:'正面被堵,右侧通道开放。'},{k:'pass',mate:0,label:'传给 A(左侧)',note:'队友在左侧,可以出球。'}],
+ ask:['正前方能不能走?','哪一侧能走?']},
+{id:'S05',l:1,n:'两侧压力,中路开放',kind:'观察重点',focus:'能否发现中路纵向进攻机会?',
+ defs:[{z:[-100,-60],d:[55,75]},{z:[60,100],d:[55,75]}],mates:[{z:'F',d:[90,115]}],
+ opts:[{k:'pass',mate:0,main:1,label:'传给 A(前方中路)',note:'两名防守者在两侧,中路纵向通道开放。'}],
+ risky:[{label:'向任意一侧转身',note:'两侧都有压力。'}],
+ ask:['左右两边各有什么?','中间有没有通道?']},
+{id:'S06',l:1,n:'前方受阻,左右都有队友',kind:'观察重点',focus:'是否扫描两侧,而不是只看一边?',
+ defs:[{z:'F',d:[55,75]}],mates:[{z:[-100,-68],d:[85,110]},{z:[68,100],d:[85,110]}],front:'blocked',
+ opts:[{k:'pass',mate:0,main:1,label:'传给 A(左侧)',note:'左侧线路畅通。'},{k:'pass',mate:1,main:1,label:'传给 B(右侧)',note:'右侧线路畅通。'}],
+ ask:['你看了几次?两边的队友你都看到了吗?','前方为什么不能直接走?']},
+// ===== Level 2:传球、突破与直接推进 =====
+{id:'S07',l:2,n:'队友被盯防,自己有突破空间',kind:'决策重点',focus:'是否选择自己带球,而不是盲目传球?',
+ defs:[{mark:0}],mates:[{z:'F',d:[85,105]}],
+ opts:[{k:'dribble',ang:[28,55],len:[65,85],main:1,label:'自己向右前方带球',note:'右前方开放,队友被盯防。'}],
+ risky:[{k:'pass',mate:0,check:'marked',label:'传给 A(正前方)',note:'队友被防守者贴身盯住,传球容易被断。'}],
+ ask:['A 是不是空的?','为什么这一球你选带球/传球?']},
+{id:'S08',l:2,decoy:1,n:'前方队友无人盯防',kind:'决策重点',focus:'是否及时传球,而不是等到防守者靠近才行动?',
+ defs:[{z:'BL',d:[50,68],st:'press',pk:[.3,.45]}],mates:[{z:'F',d:[85,110]}],
+ opts:[{k:'pass',mate:0,main:1,label:'一脚传给 A(正前方)',note:'A 无人盯防,传球路线开放;防守者正在逼近,要快。'}],
+ ask:['你什么时候发现 A 是空的?','等一等会发生什么?']},
+{id:'S09',l:2,n:'正前方进攻通道开放',kind:'决策重点',focus:'是否敢于直接向前进攻,而不是不必要地传球?',
+ defs:[{mark:0},{mark:1}],mates:[{z:[-100,-75],d:[90,115]},{z:[75,100],d:[90,115]}],front:'clear',
+ opts:[{k:'dribble',ang:[-6,6],len:[120,145],main:1,label:'直接带球向球门推进',note:'防守者在两侧,中路通向球门。'}],
+ risky:[{label:'传给 A / B',note:'队友身边都有防守者,没必要。'}],
+ ask:['中间的路通不通?','有没有必要把球传出去?']},
+{id:'S10',l:2,n:'中路被封,边路队友开放',kind:'决策重点',focus:'是否利用队友转移进攻方向?',
+ defs:[{z:'F',d:[55,72]},{z:[22,48],d:[40,65]}],mates:[{z:[-62,-35],d:[95,125]}],front:'blocked',
+ opts:[{k:'pass',mate:0,main:1,label:'传给 A(左前方)',note:'中路被封,右侧有防守者,左边队友开放。'}],
+ risky:[{k:'dribble',ang:[30,55],len:[55,70],check:'blocked',label:'向右侧突破',note:'右侧有防守者,不适合。'}],
+ ask:['为什么中路和右侧走不通?','把球给 A 之后进攻方向有什么变化?']},
+{id:'S11',l:2,decoy:1,n:'身后逼抢,侧前方有队友',kind:'决策重点',focus:'能否在接球前决定一脚传球或向左摆脱?',
+ defs:[{z:'B',d:[44,56],st:'press',pk:[.3,.42]}],mates:[{z:[30,60],d:[85,115]}],
+ opts:[{k:'pass',mate:0,main:1,label:'一脚传给 A(右前方)',note:'身后逼近,接球前就要决定。'},{k:'dribble',ang:[-60,-35],len:[60,78],main:1,label:'向左前方摆脱',note:'左前方开放。'}],
+ ask:['接球前你已经决定了吗?','第一下触球朝向哪里?']},
+{id:'S12',l:2,n:'两人夹击,有回传选择',kind:'决策重点',focus:'是否能及时利用回传摆脱压力?',
+ defs:[{z:[-100,-78],d:[48,62],st:'press',pk:[.25,.38]},{z:[78,100],d:[48,62],st:'press',pk:[.25,.38]}],mates:[{z:[-155,-125],d:[65,90]}],
+ opts:[{k:'pass',mate:0,main:1,label:'回传给 A(身后偏左)',note:'前方被压缩,回传是安全出口。'}],
+ risky:[{label:'强行向前',note:'两名防守者正在合拢。'}],
+ ask:['前面还有空间吗?','回传是不是丢人的选择?它帮你解决了什么?']},
+// ===== Level 3:动态防守与比赛判断 =====
+{id:'S13',l:3,decoy:1,n:'防守者横向移动',kind:'决策重点',focus:'能否识别防守者移动后留下的空间?',
+ defs:[{z:[-85,-55],d:[65,90],st:'lateral',dir:'R',len:[90,120]}],mates:[{z:[-60,-35],d:[100,125]}],
+ opts:[{k:'pass',mate:0,main:1,label:'传给 A(左前方)',note:'防守者向右移动,左侧原来的区域出现空间。'},{k:'dribble',ang:[-55,-30],len:[55,70],label:'向左前方带球',note:'左侧空间打开。'}],
+ ask:['防守者往哪个方向移动?','他离开后,哪里空了?']},
+{id:'S14',l:3,decoy:1,n:'防守者快速上抢',kind:'决策重点',focus:'能否利用对方上抢留下的空间?',
+ defs:[{z:'F',d:[88,105],st:'rush',pk:[.5,.62]}],mates:[{z:[30,60],d:[100,125]}],
+ opts:[{k:'pass',mate:0,main:1,label:'传给 A(斜前方)',note:'防守者冲出来,身后和侧面出现空档。'},{k:'dribble',ang:[-55,-35],len:[75,95],label:'从侧面绕过上抢的防守者',note:'可以利用他冲出去留下的空档。'}],
+ ask:['他冲上来之后,他身后有什么?','你准备怎么利用?']},
+{id:'S15',l:3,n:'防守整体向一侧移动',kind:'决策重点',focus:'是否能快速转移进攻方向?',
+ defs:[{z:[-100,-70],d:[55,75],st:'lateral',dir:'L',len:[20,45]},{z:[-70,-40],d:[60,90],st:'lateral',dir:'L',len:[20,45]},{z:[-135,-100],d:[48,68],st:'lateral',dir:'L',len:[20,45]}],
+ mates:[{z:[35,65],d:[95,125]}],
+ opts:[{k:'pass',mate:0,main:1,label:'传给 A(右前方)转移',note:'防守集中在左侧,右侧形成较大空档。'},{k:'dribble',ang:[40,70],len:[60,80],label:'向右带球',note:'右侧空间大。'}],
+ ask:['对方整体往哪边压?','空档在哪边?你要怎么利用?']},
+{id:'S16',l:3,n:'身后逼抢与正面封堵',kind:'决策重点',focus:'能否识别真正安全的出球方向?',
+ defs:[{z:'B',d:[44,56],st:'press',pk:[.3,.42]},{z:'F',d:[58,78]}],mates:[{z:[-65,-35],d:[85,115]}],front:'blocked',
+ opts:[{k:'pass',mate:0,main:1,label:'传给 A(左前方)',note:'真正安全的出球方向。'}],
+ risky:[{k:'dribble',ang:[40,58],len:[55,72],check:'tight',label:'右侧狭窄通道带球',note:'通道很窄,身后还有人逼近,风险较高。'}],
+ ask:['前后两个防守者各在哪?','哪条出球路线最安全?']},
+{id:'S17',l:3,decoy:1,n:'防守者距离较远,直接进攻机会',kind:'决策重点',focus:'是否抓住时机向球门推进?',
+ defs:[{z:[-70,-45],d:[95,120]},{z:[45,70],d:[95,120]}],mates:[{z:[-100,-75],d:[80,100]},{z:[75,100],d:[80,100]}],front:'clear',
+ opts:[{k:'dribble',ang:[-6,6],len:[130,150],main:1,label:'直接带球向球门推进',note:'防守者离得远,中路有较长推进通道。'}],
+ risky:[{label:'不必要地传给队友',note:'浪费了直接进攻的时机。'}],
+ ask:['最近的防守者离你多远?','这个时候该不该把球传出去?']},
+{id:'S18',l:3,n:'多个选择同时存在',kind:'决策重点',focus:'综合判断传球、突破或直接推进,选择最合适的方案。',
+ defs:[{z:'F',d:[58,75]},{z:[120,155],d:[48,64],st:'press',pk:[.25,.4]}],mates:[{z:[-58,-32],d:[100,125]},{z:[32,58],d:[100,125]}],front:'blocked',
+ opts:[{k:'pass',mate:0,main:1,label:'传给 A(左前方)',note:'左侧传球路线畅通。'},{k:'dribble',ang:[40,62],len:[55,72],main:1,label:'向右侧突破',note:'右侧突破路线存在。'}],
+ risky:[{k:'pass',mate:1,label:'传给 B(右前方)',note:'身后右侧有防守者靠近,风险稍高。'}],
+ ask:['你同时看到了几个选择?','为什么选这个,而不是另一个?']}
+];
 
-// ---------- 评估 ----------
-function pressureOf(p, defs){ const d=Math.min(...defs.map(q=>dist(p,q)))/M; return {d, v:clamp(1-d/9)}; }
-function shootScore(p, defs){
-  const a=Math.atan2(GL.y-p.y,GL.x-p.x), b=Math.atan2(GR.y-p.y,GR.x-p.x);
-  const angle=Math.abs(b-a), D=dist(p,GC)/M;
-  let q = clamp(angle/0.9) * clamp(1-(D-8)/30);
-  const blockers = defs.filter(d=>d.y<p.y && segDist(d,p,GC)<1.3*M).length;
-  q *= Math.pow(0.5, blockers);
-  q *= 1 - 0.45*pressureOf(p,defs).v;
-  return {score:clamp(q*1.7)*100, D, blockers, angle};
-}
-function evaluate(s){
-  const B=s.ian, mates=s.mates, defs=s.defs.map(eff), pr=pressureOf(B,defs), opts=[];
-  const sh=shootScore(B,defs);
-  opts.push({key:'shoot',label:'射门',score:sh.score,to:GC,
-    why:`距球门约 ${sh.D.toFixed(0)}m,射门角度${sh.angle>0.35?'尚可':'偏小'},`+(sh.blockers?`线路上有 ${sh.blockers} 名防守者封堵。`:'射门线路较通畅。')});
-  mates.forEach(m=>{
-    const lane=Math.min(...defs.map(d=>segDist(d,B,m)))/M, clear=clamp((lane-0.8)/2.5);
-    const open=clamp((Math.min(...defs.map(d=>dist(d,m)))/M-1.5)/6);
-    const fwd=(B.y-m.y)/M, prog=clamp((fwd+10)/30);
-    const ts=shootScore(m,defs).score/100;
-    opts.push({key:'pass'+m.n,label:'传给 '+m.n,score:100*clear*(0.3+0.25*open+0.25*prog+0.2*ts),to:m,
-      why:`${m.n}:传球线路${clear>0.7?'通畅':clear>0.3?'有被拦风险':'被封堵'},接球点${open>0.6?'很空':open>0.3?'有一定空间':'被盯防'},${fwd>5?'能向前推进':fwd>-5?'属于横向转移':'属于回传'}。`});
+// ---------- 随机构建 + 足球逻辑校验 ----------
+const inB=p=>p.x>=16&&p.x<=264&&p.y>=16&&p.y<=324;
+const markPos=(m)=>{ const a=rnd(0,Math.PI*2), d=rnd(22,28); return {x:m.x+d*Math.sin(a), y:m.y-d*Math.cos(a)}; };
+const DECOY_ZONES=['FL','FR','L','R','BL','BR'];
+
+function tryBuild(t){
+  // 1) 队友
+  const mates=t.mates.map((m,i)=>({...polar(pk(zr(m.z)),pk(m.d)),n:'AB'[i]}));
+  // 2) 防守者(位置 + 状态)
+  const defs=t.defs.map(o=>{
+    const p=o.mark!=null?markPos(mates[o.mark]):polar(pk(zr(o.z)),pk(o.d));
+    const d={x:p.x,y:p.y,mark:o.mark};
+    const st=o.st||'static';
+    if(st==='press'||st==='rush'){ const k=pk(o.pk||(st==='rush'?[.5,.62]:[.3,.45])); d.m=[d.x+(IAN.x-d.x)*k, d.y+(IAN.y-d.y)*k]; }
+    else if(st==='lateral'){ const s=o.dir==='R'?1:-1; d.m=[d.x+s*pk(o.len||[80,110]), d.y+rnd(-4,4)]; }
+    return d;
   });
-  const cone=defs.filter(d=>{const f=B.y-d.y, dx=d.x-B.x; return f>0 && Math.hypot(f,dx)<12*M && Math.abs(Math.atan2(dx,f))<0.61;});
-  const space=cone.length?clamp(Math.min(...cone.map(d=>dist(d,B)))/M/12):1;
-  const nearGoal = B.y<50?0.4:1;
-  opts.push({key:'dribble',label:'突破',score:nearGoal*100*(0.12+0.6*space)*(1-0.55*pr.v),to:{x:B.x,y:Math.max(B.y-70,10)},
-    why:`正前方${space>0.8?'有大片空间':space>0.4?'空间有限':'被防守者堵住'},身边最近防守 ${pr.d.toFixed(1)}m(压力${pr.v>0.6?'高':pr.v>0.3?'中':'低'})。`});
-  opts.push({key:'hold',label:'回传/保持',score:18+28*pr.v,to:{x:B.x,y:Math.min(B.y+55,H-10)},
-    why:'安全选项:不丢球但不创造威胁,压力越大价值越高。'});
-  const best=opts.reduce((a,b)=>b.score>a.score?b:a);
-  const nearest=defs.map((d,i)=>({d,i})).sort((a,b)=>dist(a.d,B)-dist(b.d,B))[0];
-  return {opts,best,pr,space,pressFrom:dirName(B,nearest.d),openMates:mates.filter(m=>Math.min(...defs.map(d=>dist(d,m)))/M>5).length};
+  // 3) 可选远处干扰防守者(总数不超过 3 人;由后面的校验保证不影响各线路)
+  if(t.decoy && defs.length<3 && Math.random()<0.45){
+    const p=polar(pk(zr(DECOY_ZONES[Math.floor(Math.random()*DECOY_ZONES.length)])),rnd(100,125));
+    defs.push({x:p.x,y:p.y,decoy:true});
+  }
+  const E=defs.map(d=>d.m?{x:d.m[0],y:d.m[1]}:{x:d.x,y:d.y}); // 决策时刻(移动完成后)的位置
+  // 4) 基本校验:出界、重叠
+  for(const p of [...mates,...defs,...E]) if(!inB(p)) return null;
+  for(let i=0;i<defs.length;i++){
+    if(dist(defs[i],IAN)<30 || dist(E[i],IAN)<24) return null;
+    for(let j=i+1;j<defs.length;j++) if(dist(defs[i],defs[j])<28 || dist(E[i],E[j])<24) return null;
+    mates.forEach((m,k)=>{ if(defs[i].mark!==k){ if(dist(defs[i],m)<30||dist(E[i],m)<26) defs[i].bad=1; } else if(dist(defs[i],m)<18) defs[i].bad=1; });
+    if(defs[i].bad) return null;
+  }
+  for(let i=0;i<mates.length;i++){ if(dist(mates[i],IAN)<60) return null; for(let j=i+1;j<mates.length;j++) if(dist(mates[i],mates[j])<45) return null; }
+  // 5) 前方路线校验
+  const front=E.map(e=>segDist(e,IAN,GOALPT));
+  if(t.front==='clear' && front.some(v=>v<30)) return null;
+  if(t.front==='blocked' && !front.some(v=>v<=22)) return null;
+  // 6) 选项校验:首选必须真实可行;次要选项不成立就丢弃
+  const mateOpen=m=>Math.min(...E.map(e=>dist(e,m)))>=50;
+  const laneClear=m=>Math.min(...E.map(e=>segDist(e,IAN,m)))>=18;
+  const corridorClear=to=>inB(to)&&Math.min(...E.map(e=>segDist(e,IAN,to)))>=22&&E.every(e=>dist(e,to)>=24)&&mates.every(m=>segDist(m,IAN,to)>=22);
+  const opts=[];
+  for(const o of t.opts){
+    const it={...o};
+    if(o.k==='dribble') it.to=polar(pk(o.ang),pk(o.len));
+    const ok=o.k==='pass'?(mateOpen(mates[o.mate])&&laneClear(mates[o.mate])):corridorClear(it.to);
+    if(!ok){ if(o.main) return null; continue; }
+    opts.push(it);
+  }
+  if(!opts.some(o=>o.main)) return null;
+  const risky=[];
+  for(const o of (t.risky||[])){
+    const it={...o};
+    if(o.k==='dribble') it.to=polar(pk(o.ang),pk(o.len));
+    if(o.check==='marked'){ if(Math.min(...E.map(e=>dist(e,mates[o.mate])))>30) return null; }
+    else if(o.check==='blocked'){ if(!(Math.min(...E.map(e=>segDist(e,IAN,it.to)))<24 || E.some(e=>dist(e,it.to)<32))) continue; }
+    else if(o.check==='tight'){ if(!E.some(e=>dist(e,it.to)<60)) continue; }
+    risky.push(it);
+  }
+  return {mates,defs,opts,risky};
 }
+const swapLR=s=>s.replace(/[左右]/g,c=>c==='左'?'右':'左');
+function generate(t){
+  const mirror=t.forceMirror?true:(t.nomirror?false:Math.random()<0.5);
+  for(let i=0;i<150;i++){
+    const b=tryBuild(t); if(!b) continue;
+    const fx=p=>mirror?{...p,x:280-p.x}:p;
+    const mates=b.mates.map(fx);
+    const defs=b.defs.map(d=>mirror?{...d,x:280-d.x,m:d.m?[280-d.m[0],d.m[1]]:undefined}:d);
+    const tx=s=>(mirror&&!t.noSwap)?swapLR(s):s;
+    const res=o=>({...o,label:tx(o.label),note:tx(o.note),to:o.k==='pass'?mates[o.mate]:(o.to?fx(o.to):null)});
+    return {id:t.id,l:t.l,mirror,attempts:i+1,ian:IAN,mates,defs,
+      n:tx(t.n),kind:t.kind,focus:tx(t.focus),ask:t.ask.map(tx),
+      opts:b.opts.map(res),risky:b.risky.map(res)};
+  }
+  return null;
+}
+// ===LOGIC END===
 
 // ---------- 绘制 ----------
-function arrowSvg(a,b,color,w,dash,id){
+const $=id=>document.getElementById(id);
+function arrow(a,b,color,w,dash,id){
   return `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${color}" stroke-width="${w}" ${dash?`stroke-dasharray="${dash}"`:''} marker-end="url(#${id})" opacity=".95"/>`;
 }
-function draw(s, ev){
+function draw(s,reveal){
   const defs=s.defs.map(d=>{
     let mv='';
     if(d.m) mv=`<path d="M${d.x} ${d.y} Q${(d.x+d.m[0])/2} ${(d.y+d.m[1])/2-12} ${d.m[0]} ${d.m[1]}" fill="none" stroke="#ffe09a" stroke-width="3" stroke-dasharray="6 5" marker-end="url(#arrow)"/>`;
@@ -183,16 +280,15 @@ function draw(s, ev){
   }).join('');
   const mates=s.mates.map(m=>`<circle cx="${m.x}" cy="${m.y}" r="13" fill="#5aa9ff" stroke="#10243a" stroke-width="2.5"/><text x="${m.x}" y="${m.y+4.5}" font-size="12" font-weight="800" text-anchor="middle" fill="#fff">${m.n}</text>`).join('');
   let over='';
-  if(ev){
-    over+=`<circle cx="${s.ian.x}" cy="${s.ian.y}" r="${9*M}" fill="none" stroke="#ff6b6b" stroke-width="1.5" stroke-dasharray="5 5" opacity=".7"/>`;
-    ev.opts.filter(o=>o!==ev.best && ev.best.score-o.score<=15 && o.score>=20).forEach(o=>{ over+=arrowSvg(s.ian,o.to,'#86efac',3,'6 4','arrowB'); });
-    over+=arrowSvg(s.ian,ev.best.to,'#22c55e',4,'','arrowG');
+  if(reveal){
+    over+=`<circle cx="${s.ian.x}" cy="${s.ian.y}" r="63" fill="none" stroke="#ff6b6b" stroke-width="1.5" stroke-dasharray="5 5" opacity=".7"/>`;
+    s.opts.forEach(o=>{ over+= o.main? arrow(s.ian,o.to,'#22c55e',4,'','arrowG') : arrow(s.ian,o.to,'#86efac',3,'6 4','arrowL'); });
   }
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="足球俯视进攻局面">
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="足球俯视进攻场景">
  <defs>
   <marker id="arrow" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="none" stroke="#ffe09a" stroke-width="1.3"/></marker>
   <marker id="arrowG" markerWidth="6" markerHeight="6" refX="4" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6 Z" fill="#22c55e"/></marker>
-  <marker id="arrowB" markerWidth="6" markerHeight="6" refX="4" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6 Z" fill="#86efac"/></marker>
+  <marker id="arrowL" markerWidth="6" markerHeight="6" refX="4" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6 Z" fill="#86efac"/></marker>
  </defs>
  <rect x="4" y="4" width="272" height="332" rx="3" fill="#287653" stroke="#eef5ef" stroke-width="2"/>
  <path d="M4 170 H276" stroke="#e4eee8" stroke-width="1.5" opacity=".8"/>
@@ -206,74 +302,55 @@ function draw(s, ev){
  </svg>`;
 }
 
-// ---------- 流程(自动循环):间隔 → 3·2·1 → 局面出现(传球)→ 隐藏(Ian 接球处理)→ 间隔 ... ----------
-let running=false, phase='idle', timers=[], count=0, cur=null, ac=null;
-const later=(fn,ms)=>{const t=setTimeout(fn,ms); timers.push(t); return t;};
-const clearAll=()=>{timers.forEach(clearTimeout); timers=[];};
+// ---------- 自动切换:场景直接连续切换,间隔带随机抖动 ----------
+let running=false, timer=null, count=0, cur=null, ac=null, bag=[], lastId=null;
 const jitter=ms=>Math.round(ms*(0.75+Math.random()*0.5));
 function initAudio(){ try{ ac=ac||new (window.AudioContext||window.webkitAudioContext)(); if(ac.state==='suspended') ac.resume(); }catch(e){} }
-function beep(freq=880,len=0.14){ if(!$('sound').checked||!ac) return;
-  try{ const o=ac.createOscillator(), g=ac.createGain(); o.frequency.value=freq; g.gain.value=0.2; o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime+len); }catch(e){} }
-
-function showPlaceholder(html){ $('pitch').classList.add('hidden'); $('placeholder').classList.remove('hidden'); $('placeholder').innerHTML=html; }
-function newScene(){
-  const level=$('level').value;
-  let s, tries=0;
-  do { s=genScene(level==='all'?1+Math.floor(Math.random()*3):+level); s.ev=evaluate(s); tries++; }
-  while(tries<20 && (s.ev.best.key===lastSig && Math.random()<0.7));
-  lastSig=s.ev.best.key; return s;
-}
-// 安排下一场景:waitMs 后出现,最后 3 秒显示倒计时
-function scheduleNext(waitMs){
-  phase='wait';
-  const t=Math.max(waitMs,3000);
-  $('status').textContent=running?'自动播放中:准备下一场景':'';
-  [3,2,1].forEach((n,k)=>later(()=>{ showPlaceholder(`<strong>${n}</strong>准备传球`); beep(440,0.06); $('status').textContent='倒计时:'+n; }, t-(3-k)*1000));
-  later(showScene, t);
+function beep(){ if(!$('sound').checked||!ac) return;
+  try{ const o=ac.createOscillator(), g=ac.createGain(); o.frequency.value=880; g.gain.value=0.2; o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime+0.12); }catch(e){} }
+function nextScene(){
+  const lv=$('level').value;
+  const pool=scenarios.filter(s=>lv==='all'||String(s.l)===lv);
+  bag=bag.filter(s=>pool.includes(s));
+  for(let n=0;n<pool.length*3;n++){
+    if(!bag.length){ bag=[...pool].sort(()=>Math.random()-.5); if(bag.length>1&&bag[0].id===lastId) bag.push(bag.shift()); }
+    const t=bag.shift(), s=generate(t);
+    if(s){ lastId=t.id; return s; }
+  }
+  return null;
 }
 function showScene(){
-  cur=newScene(); count++; phase='scan';
-  $('number').textContent=`SCENE ${count} · LEVEL ${cur.level}`;
+  clearTimeout(timer);
+  const s=nextScene(); if(!s){ $('status').textContent='生成失败,请重试'; return; }
+  cur=s; count++;
+  $('number').textContent=`${s.id} · LEVEL ${s.l}${s.mirror?' · 镜像':''}`;
   $('counter').textContent=`${count} 场`;
-  $('feedbackBox').classList.add('hidden'); $('reveal').disabled=true;
-  $('status').textContent='传球!球在飞行:扫描中';
-  $('pitch').innerHTML=draw(cur); $('pitch').classList.remove('hidden'); $('placeholder').classList.add('hidden');
-  beep(880,0.16);
-  later(hideStage, Number($('duration').value));
-}
-function hideStage(){
-  phase='hidden';
-  showPlaceholder('<strong>RECEIVE</strong>接球,根据刚才扫描的情况处理球');
-  $('status').textContent='Ian 接球处理中(可点「揭晓 / 复盘」)';
-  $('reveal').disabled=false;
-  if(running) scheduleNext(jitter(Number($('gap').value)));
+  $('feedbackBox').classList.add('hidden'); $('reveal').disabled=false;
+  $('pitch').innerHTML=draw(s,false); $('pitch').classList.remove('hidden'); $('placeholder').classList.add('hidden');
+  $('status').textContent=running?'自动播放中':'已暂停';
+  beep();
+  if(running) timer=setTimeout(showScene,jitter(Number($('gap').value)));
 }
 function reveal(){
-  if(!cur || (phase!=='hidden' && phase!=='wait')) return;
-  clearAll(); phase='talk';
-  const s=cur, ev=s.ev, best=ev.best;
-  const viable=ev.opts.filter(o=>best.score-o.score<=15 && o.score>=20);
-  const risky=ev.opts.filter(o=>o.key.startsWith('pass') && o.score<12);
-  $('pitch').innerHTML=draw(s,ev); $('pitch').classList.remove('hidden'); $('placeholder').classList.add('hidden');
-  $('reveal').disabled=true;
-  const qs=[
-    `压力从哪个方向来?(${ev.pressFrom},最近防守约 ${ev.pr.d.toFixed(1)}m,压力${ev.pr.v>0.6?'高':ev.pr.v>0.3?'中':'低'})`,
-    `哪边有空间?(前方空间${ev.space>0.8?'大':ev.space>0.4?'中':'小'})`,
-    `哪些队友是空的?(无人盯防 ${ev.openMates} 人)传球线路有没有被挡住?`,
-    '接球前你扫描了几次?接球后第一下想做什么?'
-  ];
-  $('feedback').innerHTML=`<b>可行选择</b>(不止一个,按教练判断)<br>`+
-    viable.map(o=>`${o===best?'⭐ ':'• '}<b>${o.label}</b>:${o.why}`).join('<br>')+
-    (risky.length?`<hr><b>需要留意</b><br>${risky.map(o=>`• ${o.label}:${o.why}`).join('<br>')}`:'')+
-    `<hr><b>可以问 Ian</b><br>`+qs.map((q,i)=>`${i+1}. ${q}`).join('<br>');
+  if(!cur) return;
+  running=false; clearTimeout(timer);
+  $('play').disabled=false; $('pause').disabled=true; $('reveal').disabled=true;
+  $('pitch').innerHTML=draw(cur,true);
+  const li=o=>`${o.main?'⭐ ':'• '}<b>${o.label}</b>:${o.note}`;
+  $('feedback').innerHTML=
+   `<b>${cur.id} · ${cur.n}</b>(Level ${cur.l} · ${['','识别压力与空间','传球、突破与直接推进','动态防守与比赛判断'][cur.l]})<br>`+
+   `<b>${cur.kind}</b>:${cur.focus}<hr>`+
+   `<b>参考选择</b>(不止一个,以教练判断为准)<br>${cur.opts.map(li).join('<br>')}`+
+   (cur.risky.length?`<hr><b>需要留意</b><br>${cur.risky.map(o=>`• <b>${o.label}</b>:${o.note}`).join('<br>')}`:'')+
+   `<hr><b>可以问 Ian</b><br>${cur.ask.map((q,i)=>`${i+1}. ${q}`).join('<br>')}<br>${cur.ask.length+1}. 接球前你扫描了几次?接球后第一下想做什么?`;
   $('feedbackBox').classList.remove('hidden');
-  $('status').textContent='复盘中(自动循环已暂停):聊完点「下一个 / 继续」';
+  $('status').textContent='复盘中(自动切换已暂停):聊完点「下一个 / 继续」';
 }
-function start(){ if(running) return; initAudio(); running=true; $('play').disabled=true; $('pause').disabled=false; scheduleNext(4000); }
-function pause(){ running=false; clearAll(); phase='idle'; $('play').disabled=false; $('pause').disabled=true; $('reveal').disabled=true;
-  showPlaceholder('<strong>PAUSED</strong>点击「自动播放」继续'); $('status').textContent='已暂停'; }
+function start(){ initAudio(); running=true; $('play').disabled=true; $('pause').disabled=false; showScene(); }
+function pause(){ running=false; clearTimeout(timer); $('play').disabled=false; $('pause').disabled=true; $('status').textContent='已暂停'; }
 $('play').onclick=start; $('pause').onclick=pause; $('reveal').onclick=reveal;
-$('next').onclick=()=>{ initAudio(); clearAll(); running=true; $('play').disabled=true; $('pause').disabled=false; $('reveal').disabled=true; $('feedbackBox').classList.add('hidden'); scheduleNext(3000); };
+$('next').onclick=start;
+$('level').onchange=()=>{ bag=[]; };
 $('full').onclick=async()=>{ try{ if(!document.fullscreenElement) await document.documentElement.requestFullscreen(); else await document.exitFullscreen(); }catch(e){ $('status').textContent='请通过 Safari 页面菜单使用全屏显示'; } };
 document.addEventListener('visibilitychange',()=>{ if(document.hidden && running) pause(); });
 </script>
