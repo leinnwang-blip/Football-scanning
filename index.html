@@ -1,15 +1,15 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Ian Scanning Trainer</title>
+<title>Ian Attacking Decision Trainer</title>
 <style>
-:root{color-scheme:dark;--bg:#101820;--panel:#1b2832;--muted:#a9bac5;--pitch:#287653;--white:#f4f8f5;--gold:#f4bd4f}
+:root{color-scheme:dark;--bg:#101820;--panel:#1b2832;--muted:#a9bac5;--gold:#f4bd4f}
 *{box-sizing:border-box}
-html,body{margin:0;min-height:100%;background:var(--bg);color:#f7faf8;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+html,body{margin:0;min-height:100%;background:var(--bg);color:#f7faf8;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif}
 body{min-height:100dvh;display:flex;justify-content:center}
 main{width:min(1100px,100%);padding:clamp(12px,2.5vw,24px);display:flex;flex-direction:column;gap:12px}
 header,.toolbar,.meta{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
@@ -20,6 +20,7 @@ h1{font-size:clamp(21px,4vw,30px);margin:0}
 button,select{font:inherit;color:#fff;background:#263945;border:1px solid #536571;border-radius:12px;min-height:44px;padding:10px 14px}
 button{font-weight:650;cursor:pointer}
 button.primary{background:#187b59;border-color:#29956e}
+button.choice{background:#2c4a63;border-color:#4f7ea3}
 button:disabled{opacity:.5}
 label{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:13px}
 .stage{background:#0b151b;border-radius:14px;min-height:clamp(270px,54vh,600px);display:flex;align-items:center;justify-content:center;padding:10px;overflow:hidden}
@@ -31,118 +32,248 @@ svg{width:100%;height:auto;max-height:62vh;display:block}
 .meta{font-size:13px;color:var(--muted)}
 .legend{display:flex;justify-content:center;gap:18px;flex-wrap:wrap;font-size:12px;color:#d8e3e7;margin-top:8px}
 .dot{display:inline-block;width:11px;height:11px;border-radius:50%;background:#fff;margin-right:5px}
+.dot.mate{background:#5aa9ff}
 .tri{display:inline-block;width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:13px solid var(--gold);margin-right:5px;vertical-align:-2px}
 .hidden{display:none!important}
+#choices{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:10px}
+#feedback{font-size:14px;line-height:1.6}
+.bar{height:8px;background:#334155;border-radius:4px;overflow:hidden;margin:2px 0 8px}
+.bar>i{display:block;height:100%;background:#22c55e}
+.good{color:#4ade80}.ok{color:#facc15}.bad{color:#f87171}
 @media(max-width:600px){main{padding:10px}.toolbar>*{flex:1}.toolbar label{flex-basis:100%}.stage{min-height:55vh}.panel{padding:10px}}
 </style>
 </head>
 <body>
 <main>
 <header>
- <div><h1>Ian Scanning Trainer</h1><div class="sub">SCAN → RECEIVE → DECIDE</div></div>
- <span class="pill">iPad / iPhone · V2</span>
+ <div><h1>Ian Attacking Decision Trainer</h1><div class="sub">SCAN → READ → DECIDE → CHECK</div></div>
+ <span class="pill">iPad / iPhone · V3</span>
 </header>
 
 <section class="panel toolbar">
  <label>难度
-  <select id="level"><option value="all">全部场景</option><option value="1">Level 1 · 位置识别</option><option value="2">Level 2 · 空间判断</option><option value="3">Level 3 · 动态防守</option></select>
+  <select id="level"><option value="all">全部</option><option value="1">Level 1 · 单一压力</option><option value="2">Level 2 · 多人 + 空间</option><option value="3">Level 3 · 动态防守</option></select>
  </label>
- <label>每个场景显示
-  <select id="duration"><option value="1200">1.2 秒</option><option value="1500" selected>1.5 秒</option><option value="1800">1.8 秒</option><option value="2200">2.2 秒</option><option value="3000">3 秒</option></select>
+ <label>局面显示
+  <select id="duration"><option value="1500">1.5 秒</option><option value="2000" selected>2 秒</option><option value="3000">3 秒</option><option value="4000">4 秒</option></select>
+ </label>
+ <label>反馈方式
+  <select id="mode"><option value="manual" selected>手动(点选后/点「揭晓」)</option><option value="auto">自动(隐藏 3 秒后揭晓)</option></select>
  </label>
  <label>场景间隔
-  <select id="gap"><option value="800">0.8 秒</option><option value="1200" selected>1.2 秒</option><option value="1800">1.8 秒</option><option value="2500">2.5 秒</option></select>
+  <select id="gap"><option value="1000">1 秒</option><option value="1800" selected>1.8 秒</option><option value="2500">2.5 秒</option></select>
  </label>
- <button class="primary" id="play">▶ 自动播放</button>
+ <button class="primary" id="play">▶ 开始</button>
  <button id="pause" disabled>Ⅱ 暂停</button>
+ <button id="reveal" disabled>揭晓参考</button>
  <button id="next">下一个</button>
  <button id="full">全屏</button>
 </section>
 
 <section class="panel">
- <div class="meta"><span class="pill" id="number">READY</span><span id="status">点击「自动播放」开始随机场景</span><span id="counter">0 场</span></div>
+ <div class="meta"><span class="pill" id="number">READY</span><span id="status">点击「开始」生成随机进攻局面</span><span id="counter">0 场</span></div>
  <div class="stage">
-  <div id="placeholder" class="placeholder"><strong>READY</strong>随机战术场景将自动出现和消失</div>
+  <div id="placeholder" class="placeholder"><strong>READY</strong>随机局面出现 → 扫描 → 隐藏 → 自己选择进攻方式</div>
   <div id="pitch" class="pitch hidden"></div>
  </div>
- <div class="legend"><span><i class="dot"></i> Ian</span><span><i class="tri"></i> 防守者</span><span>虚线箭头 = 防守者移动方向</span></div>
+ <div id="choices" class="hidden"></div>
+ <div class="legend"><span><i class="dot"></i> Ian(持球/接球)</span><span><i class="dot mate"></i> 队友</span><span><i class="tri"></i> 防守者</span><span>虚线 = 防守者移动方向</span></div>
 </section>
-<div class="hint">使用方法：把 iPad 放在 Ian 的侧后方。开始自动播放后，场景随机出现、短暂显示、自动隐藏，再出现下一场景。大人自行控制传球时机，不要让传球时间与场景切换形成固定节奏。</div>
+
+<section class="panel hidden" id="feedbackBox"><div id="feedback"></div></section>
+<div class="hint">用法:大人传球前后触发局面,Ian 在局面隐藏的这一刻凭刚才的扫描决定:射门 / 传给谁 / 突破 / 回传保持。可在场上直接做动作,再点「揭晓参考」对照;也可直接在屏幕上点选。不要让出球时机和场景切换形成固定节奏(场景间隔已加入随机抖动)。</div>
 </main>
 <script>
-const scenarios=[
-{id:"S01",l:1,n:"身后有防守者",d:[{x:140,y:278}]},
-{id:"S02",l:1,n:"左侧有防守者",d:[{x:65,y:205}]},
-{id:"S03",l:1,n:"右侧有防守者",d:[{x:215,y:205}]},
-{id:"S04",l:1,n:"前方有防守者",d:[{x:140,y:92}]},
-{id:"S05",l:2,n:"左侧压力，右侧空间",d:[{x:65,y:205}]},
-{id:"S06",l:2,n:"右侧压力，左侧空间",d:[{x:215,y:205}]},
-{id:"S07",l:2,n:"前方受阻，两侧相对开放",d:[{x:140,y:92}]},
-{id:"S08",l:2,n:"两侧受压，前方相对开放",d:[{x:65,y:205},{x:215,y:205}]},
-{id:"S09",l:3,n:"左后方逼近",d:[{x:65,y:270,m:[112,235]}]},
-{id:"S10",l:3,n:"右后方逼近",d:[{x:215,y:270,m:[168,235]}]},
-{id:"S11",l:3,n:"两个方向的压力",d:[{x:65,y:270,m:[112,235]},{x:215,y:145,m:[170,180]}]},
-{id:"S12",l:3,n:"防守者横向移动",d:[{x:70,y:125,m:[180,125]}]}
-];
-let running=false,sceneTimer=null,gapTimer=null,lastId=null,count=0,sequence=[];
-const $=id=>document.getElementById(id);
-function choose(){
- const level=$("level").value;
- let pool=scenarios.filter(s=>level==="all"||String(s.l)===level);
- let options=pool.filter(s=>s.id!==lastId);
- if(!options.length)options=pool;
- const s=options[Math.floor(Math.random()*options.length)];
- lastId=s.id;return s;
+// ---------- 常量(坐标系 280x340,进攻方向朝上,球门在 y=4;1 米 ≈ 7 单位) ----------
+const M = 7, W = 280, H = 340;
+const GL = {x:114.5, y:4}, GR = {x:165.5, y:4}, GC = {x:140, y:4};
+const $ = id => document.getElementById(id);
+const clamp = (v,a=0,b=1) => Math.max(a, Math.min(b, v));
+const dist = (a,b) => Math.hypot(a.x-b.x, a.y-b.y);
+const rnd = (a,b) => a + Math.random()*(b-a);
+function segDist(p,a,b){
+  const dx=b.x-a.x, dy=b.y-a.y, L=dx*dx+dy*dy;
+  let t = L ? ((p.x-a.x)*dx+(p.y-a.y)*dy)/L : 0; t = clamp(t);
+  return Math.hypot(p.x-(a.x+t*dx), p.y-(a.y+t*dy));
 }
-function draw(s){
- const defenders=s.d.map(d=>{
-  let move="";
-  if(d.m){
-   move=`<path d="M${d.x} ${d.y} Q${(d.x+d.m[0])/2} ${(d.y+d.m[1])/2-12} ${d.m[0]} ${d.m[1]}" fill="none" stroke="#ffe09a" stroke-width="3" stroke-dasharray="6 5" marker-end="url(#arrow)"/>`;
+function dirName(from, p){ // 相对 Ian 的方位(前=屏幕上方)
+  const dx=p.x-from.x, dy=p.y-from.y, fb = dy>18?'后':dy<-18?'前':'', lr = dx<-18?'左':dx>18?'右':'';
+  return (lr+fb) ? (fb && lr ? lr+fb+'方' : (lr||fb)+(lr?'侧':'方')) : '身边';
+}
+
+// ---------- 局面生成 ----------
+let lastSig = null;
+function genScene(level){
+  const ian = {x:rnd(95,185), y:rnd(110,240)};
+  const nD = level===1 ? 1 : level===2 ? 2+(Math.random()<.5?1:0) : 3+(Math.random()<.5?1:0);
+  const nM = level===1 ? 2 : 3;
+  const mates=[], defs=[];
+  const all = () => [ian,...mates,...defs];
+  const place = (list, extra, minD) => {
+    for(let i=0;i<80;i++){
+      const p={x:rnd(22,258), y:rnd(24,300)};
+      if(all().every(q=>dist(p,q)>minD)){ list.push({...p,...extra}); return true; }
+    } return false;
+  };
+  // 压迫者:距 Ian 2~9 米,任意方向
+  const a=rnd(0,Math.PI*2), pd=rnd(2,9)*M;
+  const press = {x:clamp(ian.x+Math.cos(a)*pd,12,268), y:clamp(ian.y+Math.sin(a)*pd,12,328)};
+  if(level===3){ // 动态:压迫者朝 Ian 逼近
+    const k=0.55; press.m=[press.x+(ian.x-press.x)*k, press.y+(ian.y-press.y)*k];
   }
-  return move+`<path d="M${d.x} ${d.y-13} L${d.x+13} ${d.y+11} L${d.x-13} ${d.y+11} Z" fill="#f4bd4f" stroke="#382b10" stroke-width="2"/>`;
- }).join("");
- return `<svg viewBox="0 0 280 340" role="img" aria-label="足球俯视战术场景">
- <defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="none" stroke="#ffe09a" stroke-width="1.3"/></marker></defs>
+  defs.push(press);
+  while(defs.length<nD){
+    const extra={}; const before=defs.length;
+    place(defs,extra,30);
+    if(defs.length===before) break;
+    if(level===3 && Math.random()<0.6){ // 横向/纵向移动
+      const d=defs[defs.length-1], ang=rnd(0,Math.PI*2), len=rnd(35,60);
+      d.m=[clamp(d.x+Math.cos(ang)*len,12,268), clamp(d.y+Math.sin(ang)*len,12,328)];
+    }
+  }
+  for(let i=0;i<nM;i++) place(mates,{n:'ABCD'[i]},34);
+  mates.forEach((m,i)=>m.n='ABCD'[i]);
+  return {level, ian, mates, defs};
+}
+// 防守者“决策时刻”的有效位置:移动型取路径中点
+const eff = d => d.m ? {x:(d.x+d.m[0])/2, y:(d.y+d.m[1])/2} : {x:d.x,y:d.y};
+
+// ---------- 评估 ----------
+function pressureOf(p, defs){ const d=Math.min(...defs.map(q=>dist(p,q)))/M; return {d, v:clamp(1-d/9)}; }
+function shootScore(p, defs){
+  const a=Math.atan2(GL.y-p.y,GL.x-p.x), b=Math.atan2(GR.y-p.y,GR.x-p.x);
+  const angle=Math.abs(b-a), D=dist(p,GC)/M;
+  let q = clamp(angle/0.9) * clamp(1-(D-8)/30);
+  const blockers = defs.filter(d=>d.y<p.y && segDist(d,p,GC)<1.3*M).length;
+  q *= Math.pow(0.5, blockers);
+  q *= 1 - 0.45*pressureOf(p,defs).v;
+  return {score:clamp(q*1.7)*100, D, blockers, angle};
+}
+function evaluate(s){
+  const B=s.ian, mates=s.mates, defs=s.defs.map(eff), pr=pressureOf(B,defs), opts=[];
+  const sh=shootScore(B,defs);
+  opts.push({key:'shoot',label:'射门',score:sh.score,to:GC,
+    why:`距球门约 ${sh.D.toFixed(0)}m,射门角度${sh.angle>0.35?'尚可':'偏小'},`+(sh.blockers?`线路上有 ${sh.blockers} 名防守者封堵。`:'射门线路较通畅。')});
+  mates.forEach(m=>{
+    const lane=Math.min(...defs.map(d=>segDist(d,B,m)))/M, clear=clamp((lane-0.8)/2.5);
+    const open=clamp((Math.min(...defs.map(d=>dist(d,m)))/M-1.5)/6);
+    const fwd=(B.y-m.y)/M, prog=clamp((fwd+10)/30);
+    const ts=shootScore(m,defs).score/100;
+    opts.push({key:'pass'+m.n,label:'传给 '+m.n,score:100*clear*(0.3+0.25*open+0.25*prog+0.2*ts),to:m,
+      why:`${m.n}:传球线路${clear>0.7?'通畅':clear>0.3?'有被拦风险':'被封堵'},接球点${open>0.6?'很空':open>0.3?'有一定空间':'被盯防'},${fwd>5?'能向前推进':fwd>-5?'属于横向转移':'属于回传'}。`});
+  });
+  const cone=defs.filter(d=>{const f=B.y-d.y, dx=d.x-B.x; return f>0 && Math.hypot(f,dx)<12*M && Math.abs(Math.atan2(dx,f))<0.61;});
+  const space=cone.length?clamp(Math.min(...cone.map(d=>dist(d,B)))/M/12):1;
+  const nearGoal = B.y<50?0.4:1;
+  opts.push({key:'dribble',label:'突破',score:nearGoal*100*(0.12+0.6*space)*(1-0.55*pr.v),to:{x:B.x,y:Math.max(B.y-70,10)},
+    why:`正前方${space>0.8?'有大片空间':space>0.4?'空间有限':'被防守者堵住'},身边最近防守 ${pr.d.toFixed(1)}m(压力${pr.v>0.6?'高':pr.v>0.3?'中':'低'})。`});
+  opts.push({key:'hold',label:'回传/保持',score:18+28*pr.v,to:{x:B.x,y:Math.min(B.y+55,H-10)},
+    why:'安全选项:不丢球但不创造威胁,压力越大价值越高。'});
+  const best=opts.reduce((a,b)=>b.score>a.score?b:a);
+  const nearest=defs.map((d,i)=>({d,i})).sort((a,b)=>dist(a.d,B)-dist(b.d,B))[0];
+  return {opts,best,pr,space,pressFrom:dirName(B,nearest.d),openMates:mates.filter(m=>Math.min(...defs.map(d=>dist(d,m)))/M>5).length};
+}
+
+// ---------- 绘制 ----------
+function arrowSvg(a,b,color,w,dash,id){
+  return `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${color}" stroke-width="${w}" ${dash?`stroke-dasharray="${dash}"`:''} marker-end="url(#${id})" opacity=".95"/>`;
+}
+function draw(s, ev, picked){
+  const defs=s.defs.map(d=>{
+    let mv='';
+    if(d.m) mv=`<path d="M${d.x} ${d.y} Q${(d.x+d.m[0])/2} ${(d.y+d.m[1])/2-12} ${d.m[0]} ${d.m[1]}" fill="none" stroke="#ffe09a" stroke-width="3" stroke-dasharray="6 5" marker-end="url(#arrow)"/>`;
+    return mv+`<path d="M${d.x} ${d.y-13} L${d.x+13} ${d.y+11} L${d.x-13} ${d.y+11} Z" fill="#f4bd4f" stroke="#382b10" stroke-width="2"/>`;
+  }).join('');
+  const mates=s.mates.map(m=>`<circle cx="${m.x}" cy="${m.y}" r="13" fill="#5aa9ff" stroke="#10243a" stroke-width="2.5"/><text x="${m.x}" y="${m.y+4.5}" font-size="12" font-weight="800" text-anchor="middle" fill="#fff">${m.n}</text>`).join('');
+  let over='';
+  if(ev){
+    over+=`<circle cx="${s.ian.x}" cy="${s.ian.y}" r="${9*M}" fill="none" stroke="#ff6b6b" stroke-width="1.5" stroke-dasharray="5 5" opacity=".7"/>`;
+    if(picked && picked!==ev.best) over+=arrowSvg(s.ian,picked.to,'#60a5fa',3,'6 4','arrowB');
+    over+=arrowSvg(s.ian,ev.best.to,'#22c55e',4,'','arrowG');
+  }
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="足球俯视进攻局面">
+ <defs>
+  <marker id="arrow" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="none" stroke="#ffe09a" stroke-width="1.3"/></marker>
+  <marker id="arrowG" markerWidth="6" markerHeight="6" refX="4" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6 Z" fill="#22c55e"/></marker>
+  <marker id="arrowB" markerWidth="6" markerHeight="6" refX="4" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6 Z" fill="#60a5fa"/></marker>
+ </defs>
  <rect x="4" y="4" width="272" height="332" rx="3" fill="#287653" stroke="#eef5ef" stroke-width="2"/>
- <path d="M4 170 H276 M140 4 V336" stroke="#e4eee8" stroke-width="1.5" opacity=".8"/>
+ <path d="M4 170 H276" stroke="#e4eee8" stroke-width="1.5" opacity=".8"/>
  <circle cx="140" cy="170" r="37" fill="none" stroke="#e4eee8" stroke-width="1.5" opacity=".8"/>
  <rect x="87" y="4" width="106" height="37" fill="none" stroke="#e4eee8" stroke-width="1.5"/>
+ <rect x="114.5" y="1" width="51" height="5" fill="#fff"/>
  <rect x="87" y="299" width="106" height="37" fill="none" stroke="#e4eee8" stroke-width="1.5"/>
- ${defenders}
- <circle cx="140" cy="208" r="14" fill="#fff" stroke="#18251d" stroke-width="2.5"/>
- <text x="140" y="213" font-size="12" font-weight="800" text-anchor="middle" fill="#183b2a">I</text>
+ ${over}${defs}${mates}
+ <circle cx="${s.ian.x}" cy="${s.ian.y}" r="14" fill="#fff" stroke="#18251d" stroke-width="2.5"/>
+ <text x="${s.ian.x}" y="${s.ian.y+4.5}" font-size="12" font-weight="800" text-anchor="middle" fill="#183b2a">I</text>
  </svg>`;
 }
-function hide(){
- $("pitch").classList.add("hidden");$("placeholder").classList.remove("hidden");
- $("placeholder").innerHTML="<strong>SCENE HIDDEN</strong>等待下一场景";
+
+// ---------- 流程状态机:SCAN → HIDDEN(决策)→ REVEAL ----------
+let running=false, phase='idle', timers=[], count=0, cur=null, stats={n:0,sum:0,good:0};
+const later=(fn,ms)=>{const t=setTimeout(fn,ms); timers.push(t); return t;};
+const clearAll=()=>{timers.forEach(clearTimeout); timers=[];};
+const jitter = ms => Math.round(ms*rnd(0.8,1.25));
+
+function showPlaceholder(html){ $('pitch').classList.add('hidden'); $('placeholder').classList.remove('hidden'); $('placeholder').innerHTML=html; }
+function buildChoices(){
+  const box=$('choices'); box.classList.remove('hidden');
+  box.innerHTML=['shoot|射门','dribble|突破','hold|回传/保持', ...cur.mates.map(m=>`pass${m.n}|传给 ${m.n}`)]
+    .map(s=>{const [k,l]=s.split('|'); return `<button class="choice" data-k="${k}">${l}</button>`;}).join('');
+  box.querySelectorAll('button').forEach(b=>b.onclick=()=>reveal(b.dataset.k));
 }
-function showOne(){
- const s=choose();count++;
- $("number").textContent=`${s.id} · LEVEL ${s.l}`;
- $("status").textContent=s.n;
- $("counter").textContent=`${count} 场`;
- $("pitch").innerHTML=draw(s);$("pitch").classList.remove("hidden");
- $("placeholder").classList.add("hidden");
- sceneTimer=setTimeout(()=>{
-  hide();
-  if(running)gapTimer=setTimeout(showOne,Number($("gap").value));
- },Number($("duration").value));
+function nextScene(){
+  clearAll();
+  const level=$('level').value;
+  let s, tries=0;
+  do { s=genScene(level==='all'?1+Math.floor(Math.random()*3):+level); s.ev=evaluate(s); tries++; }
+  while(tries<20 && (s.ev.best.key===lastSig && Math.random()<0.7)); // 减少连续相同答案
+  lastSig=s.ev.best.key; cur=s; phase='scan'; count++;
+  $('number').textContent=`SCENE ${count} · LEVEL ${s.level}`;
+  $('counter').textContent=`${count} 场`;
+  $('status').textContent='扫描中:压力来自哪?谁有空间?前面通不通?';
+  $('pitch').innerHTML=draw(s); $('pitch').classList.remove('hidden'); $('placeholder').classList.add('hidden');
+  $('choices').classList.add('hidden'); $('feedbackBox').classList.add('hidden'); $('reveal').disabled=true;
+  later(decideStage, Number($('duration').value));
 }
-function stopTimers(){clearTimeout(sceneTimer);clearTimeout(gapTimer);sceneTimer=gapTimer=null;}
-function start(){if(running)return;running=true;$("play").disabled=true;$("pause").disabled=false;$("status").textContent="自动播放中";showOne();}
-function pause(){running=false;stopTimers();hide();$("play").disabled=false;$("pause").disabled=true;$("status").textContent="已暂停";}
-$("play").addEventListener("click",start);
-$("pause").addEventListener("click",pause);
-$("next").addEventListener("click",()=>{stopTimers();if(!running){running=true;$("play").disabled=true;$("pause").disabled=false;}showOne();});
-$("level").addEventListener("change",()=>{lastId=null;});
-$("full").addEventListener("click",async()=>{try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();else await document.exitFullscreen();}catch(e){$("status").textContent="请通过 Safari 页面菜单使用全屏显示";}});
-document.addEventListener("visibilitychange",()=>{if(document.hidden&&running)pause();});
- // Open the page and start random playback automatically
-window.addEventListener("load", () => {
-    start();
-});
+function decideStage(){
+  phase='decide';
+  showPlaceholder('<strong>DECIDE</strong>局面已隐藏,你选哪种进攻方式?');
+  $('status').textContent='决策时刻:凭刚才的扫描选择';
+  buildChoices(); $('reveal').disabled=false;
+  if($('mode').value==='auto') later(()=>reveal(null), 3000);
+}
+function reveal(key){
+  if(phase!=='decide') return;
+  clearAll(); phase='reveal';
+  const s=cur, ev=s.ev, picked=key?ev.opts.find(o=>o.key===key):null, best=ev.best;
+  $('pitch').innerHTML=draw(s,ev,picked); $('pitch').classList.remove('hidden'); $('placeholder').classList.add('hidden');
+  $('choices').classList.add('hidden'); $('reveal').disabled=true;
+  let head='';
+  if(picked){
+    const diff=best.score-picked.score, g=diff<=8?['优秀','good']:diff<=20?['可接受','ok']:['需改进','bad'];
+    stats.n++; stats.sum+=Math.max(0,100-diff*1.5); if(diff<=8) stats.good++;
+    head=`<b class="${g[1]}">评价:${g[0]}</b>(你选 ${picked.label},最优 ${best.label})`;
+  } else head=`<b>参考答案:${best.label}</b>`;
+  const alts=ev.opts.filter(o=>o!==best && best.score-o.score<=10).map(o=>o.label);
+  const rows=[...ev.opts].sort((a,b)=>b.score-a.score).map(o=>
+    `<div>${o.label}${o===best?' ⭐':''}${picked===o?' 👈你选的':''} — ${o.score.toFixed(0)}<div class="bar"><i style="width:${clamp(o.score/100)*100}%"></i></div></div>`).join('');
+  $('feedback').innerHTML=`${head}${alts.length?`<br>也可以:${alts.join('、')}`:''}<hr>
+   <b>扫描要点</b>:压力${ev.pr.v>0.6?'高':ev.pr.v>0.3?'中':'低'}(最近防守 ${ev.pr.d.toFixed(1)}m,来自${ev.pressFrom});前方空间${ev.space>0.8?'大':ev.space>0.4?'中':'小'};无人盯防的队友 ${ev.openMates} 人<hr>
+   ${rows}<b>为什么</b><br>最优 · ${best.why}${picked&&picked!==best?`<br>你的选择 · ${picked.why}`:''}
+   ${stats.n?`<hr>累计 ${stats.n} 题 · 平均 ${(stats.sum/stats.n).toFixed(0)} 分 · 优秀 ${stats.good} 次`:''}`;
+  $('feedbackBox').classList.remove('hidden');
+  $('status').textContent=running?'参考答案已揭晓':'已揭晓';
+  if(running && $('mode').value==='auto') later(()=>{ if(running) nextScene(); }, jitter(4000+Number($('gap').value)));
+}
+function start(){ if(running) return; running=true; $('play').disabled=true; $('pause').disabled=false; nextScene(); }
+function pause(){ running=false; clearAll(); phase='idle'; $('play').disabled=false; $('pause').disabled=true; $('reveal').disabled=true;
+  $('choices').classList.add('hidden'); showPlaceholder('<strong>PAUSED</strong>点击「开始」继续'); $('status').textContent='已暂停'; }
+$('play').onclick=start; $('pause').onclick=pause;
+$('reveal').onclick=()=>reveal(null);
+$('next').onclick=()=>{ if(!running){ running=true; $('play').disabled=true; $('pause').disabled=false; } setTimeout(nextScene, 0); };
+$('full').onclick=async()=>{ try{ if(!document.fullscreenElement) await document.documentElement.requestFullscreen(); else await document.exitFullscreen(); }catch(e){ $('status').textContent='请通过 Safari 页面菜单使用全屏显示'; } };
+document.addEventListener('visibilitychange',()=>{ if(document.hidden && running) pause(); });
 </script>
 </body>
 </html>
