@@ -139,6 +139,10 @@ $("next").addEventListener("click",()=>{stopTimers();if(!running){running=true;$
 $("level").addEventListener("change",()=>{lastId=null;});
 $("full").addEventListener("click",async()=>{try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();else await document.exitFullscreen();}catch(e){$("status").textContent="请通过 Safari 页面菜单使用全屏显示";}});
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&running)pause();});
+ // Open the page and start random playback automatically
+window.addEventListener("load", () => {
+    start();
+});
 </script>
 </body>
 </html>
