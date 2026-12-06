@@ -41,6 +41,20 @@ svg{width:100%;height:auto;max-height:62vh;display:block}
 .annot .warn{color:#fca5a5}
 #feedback{font-size:14px;line-height:1.7}
 @media(max-width:600px){main{padding:10px}.toolbar>*{flex:1}.toolbar label{flex-basis:100%}.stage{min-height:55vh}.panel{padding:10px}}
+/* ---- 全屏:只显示球场(原生全屏不可用时,例如 iPhone Safari,用页面内全屏代替)---- */
+.stage{position:relative}
+.fsExit,.fsBar{display:none}
+body.fs{overflow:hidden;background:#0b151b}
+body.fs main{padding:0;gap:0;width:100%}
+body.fs header,body.fs .toolbar,body.fs .meta,body.fs .legend,body.fs #annot,body.fs #feedbackBox,body.fs .hint{display:none!important}
+body.fs .panel{padding:0;border:0;border-radius:0;background:none}
+body.fs .stage{position:fixed;top:0;left:0;right:0;bottom:0;width:100vw;height:100vh;height:100dvh;z-index:50;border-radius:0;padding:6px;min-height:0;background:#0b151b}
+body.fs .pitch{width:100%;height:100%}
+body.fs svg{width:100%;height:100%;max-height:none}
+body.fs .placeholder{padding:0 20px}
+body.fs .fsExit{display:flex;align-items:center;justify-content:center;position:absolute;top:calc(10px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));z-index:60;min-width:44px;padding:0 14px;opacity:.55;border-radius:22px}
+.fsBar{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);gap:8px;padding:8px;background:rgba(16,24,32,.88);border:1px solid #536571;border-radius:16px;z-index:60}
+body.fs .fsBar.show{display:flex}
 </style>
 </head>
 <body>
@@ -73,9 +87,16 @@ svg{width:100%;height:auto;max-height:62vh;display:block}
 
 <section class="panel">
  <div class="meta"><span class="pill" id="number">READY</span><span id="status">点击「自动播放」,场景将按间隔自动切换</span><span id="counter">0 场</span></div>
- <div class="stage">
+ <div class="stage" id="stage">
   <div id="placeholder" class="placeholder"><strong>READY</strong>场景自动连续切换,大人按需要传球</div>
   <div id="pitch" class="pitch hidden"></div>
+  <button class="fsExit" id="fsExit" aria-label="退出全屏">✕ 退出</button>
+  <div class="fsBar" id="fsBar">
+   <button id="fsPlay">Ⅱ 暂停</button>
+   <button id="fsNext">下一个</button>
+   <button id="fsReveal">揭晓</button>
+   <button id="fsClose">退出全屏</button>
+  </div>
  </div>
  <div id="annot" class="annot hidden"></div>
  <div class="legend"><span><i class="dot"></i> Ian(接球位置)</span><span><i class="dot mate"></i> 队友</span><span><i class="tri"></i> 防守者</span><span><i class="dot gk"></i> 守门员 GK</span><span>虚线 = 防守者移动方向</span></div>
@@ -449,7 +470,37 @@ function pause(){ running=false; clearTimeout(timer); $('play').disabled=false; 
 $('play').onclick=start; $('pause').onclick=pause; $('reveal').onclick=reveal;
 $('next').onclick=start;
 $('level').onchange=()=>{ recent.length=0; };
-$('full').onclick=async()=>{ try{ if(!document.fullscreenElement) await document.documentElement.requestFullscreen(); else await document.exitFullscreen(); }catch(e){ $('status').textContent='请通过 Safari 页面菜单使用全屏显示'; } };
+// ---- 全屏:只显示球场。优先用原生全屏(含 Safari 的 webkit 前缀),不支持时(如 iPhone)用页面内全屏 ----
+let fsNative=false, barTimer=null;
+const fsElement=()=>document.fullscreenElement||document.webkitFullscreenElement||null;
+const inFS=()=>document.body.classList.contains('fs');
+function syncFsBar(){ $('fsPlay').textContent=running?'Ⅱ 暂停':'▶ 播放'; $('fsReveal').disabled=$('reveal').disabled; }
+function hideFsBar(){ clearTimeout(barTimer); $('fsBar').classList.remove('show'); }
+async function enterFS(){
+  document.body.classList.add('fs');                           // 页面内全屏:无论原生是否成功都先生效
+  const el=$('stage'), rq=el.requestFullscreen||el.webkitRequestFullscreen;
+  if(rq){ try{ const r=rq.call(el); if(r&&r.then) await r; fsNative=true; }catch(e){ fsNative=false; } }
+}
+function exitFS(){
+  hideFsBar(); document.body.classList.remove('fs');
+  if(fsElement()){ const ex=document.exitFullscreen||document.webkitExitFullscreen; try{ ex.call(document); }catch(e){} }
+  fsNative=false;
+}
+$('full').onclick=()=>inFS()?exitFS():enterFS();
+$('fsExit').onclick=exitFS; $('fsClose').onclick=exitFS;
+['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,()=>{
+  if(fsNative && !fsElement()){ hideFsBar(); document.body.classList.remove('fs'); fsNative=false; } // 用户用系统手势退出原生全屏
+}));
+// 全屏时轻点球场:弹出迷你控制条(4 秒后自动收起),大人可暂停/下一个/揭晓
+$('stage').addEventListener('click',e=>{
+  if(!inFS()||e.target.closest('button')) return;
+  const b=$('fsBar'); clearTimeout(barTimer);
+  if(b.classList.contains('show')){ b.classList.remove('show'); return; }
+  syncFsBar(); b.classList.add('show'); barTimer=setTimeout(()=>b.classList.remove('show'),4000);
+});
+$('fsPlay').onclick=()=>{ if(running) pause(); else start(); syncFsBar(); };
+$('fsNext').onclick=()=>{ start(); syncFsBar(); };
+$('fsReveal').onclick=()=>{ reveal(); syncFsBar(); };
 document.addEventListener('visibilitychange',()=>{ if(document.hidden && running) pause(); });
 </script>
 </body>
