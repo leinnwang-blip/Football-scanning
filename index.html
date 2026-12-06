@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Ian Scanning Trainer</title>
+<style>
+:root{color-scheme:dark;--bg:#101820;--panel:#1b2832;--muted:#a9bac5;--pitch:#287653;--white:#f4f8f5;--gold:#f4bd4f}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--bg);color:#f7faf8;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+body{min-height:100dvh;display:flex;justify-content:center}
+main{width:min(1100px,100%);padding:clamp(12px,2.5vw,24px);display:flex;flex-direction:column;gap:12px}
+header,.toolbar,.meta{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(21px,4vw,30px);margin:0}
+.sub,.hint{color:var(--muted);font-size:13px}
+.panel{background:var(--panel);border:1px solid #33434e;border-radius:16px;padding:13px}
+.toolbar{justify-content:flex-start}
+button,select{font:inherit;color:#fff;background:#263945;border:1px solid #536571;border-radius:12px;min-height:44px;padding:10px 14px}
+button{font-weight:650;cursor:pointer}
+button.primary{background:#187b59;border-color:#29956e}
+button:disabled{opacity:.5}
+label{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:13px}
+.stage{background:#0b151b;border-radius:14px;min-height:clamp(270px,54vh,600px);display:flex;align-items:center;justify-content:center;padding:10px;overflow:hidden}
+.pitch{width:min(100%,850px)}
+svg{width:100%;height:auto;max-height:62vh;display:block}
+.placeholder{text-align:center;color:#b9c9d1}
+.placeholder strong{display:block;font-size:clamp(27px,6vw,46px);color:#fff;margin-bottom:8px}
+.pill{border:1px solid #52636e;border-radius:99px;padding:5px 10px;color:#d4e0e5;font-size:12px}
+.meta{font-size:13px;color:var(--muted)}
+.legend{display:flex;justify-content:center;gap:18px;flex-wrap:wrap;font-size:12px;color:#d8e3e7;margin-top:8px}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;background:#fff;margin-right:5px}
+.tri{display:inline-block;width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:13px solid var(--gold);margin-right:5px;vertical-align:-2px}
+.hidden{display:none!important}
+@media(max-width:600px){main{padding:10px}.toolbar>*{flex:1}.toolbar label{flex-basis:100%}.stage{min-height:55vh}.panel{padding:10px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <div><h1>Ian Scanning Trainer</h1><div class="sub">SCAN → RECEIVE → DECIDE</div></div>
+ <span class="pill">iPad / iPhone · V2</span>
+</header>
+
+<section class="panel toolbar">
+ <label>难度
+  <select id="level"><option value="all">全部场景</option><option value="1">Level 1 · 位置识别</option><option value="2">Level 2 · 空间判断</option><option value="3">Level 3 · 动态防守</option></select>
+ </label>
+ <label>每个场景显示
+  <select id="duration"><option value="1200">1.2 秒</option><option value="1500" selected>1.5 秒</option><option value="1800">1.8 秒</option><option value="2200">2.2 秒</option><option value="3000">3 秒</option></select>
+ </label>
+ <label>场景间隔
+  <select id="gap"><option value="800">0.8 秒</option><option value="1200" selected>1.2 秒</option><option value="1800">1.8 秒</option><option value="2500">2.5 秒</option></select>
+ </label>
+ <button class="primary" id="play">▶ 自动播放</button>
+ <button id="pause" disabled>Ⅱ 暂停</button>
+ <button id="next">下一个</button>
+ <button id="full">全屏</button>
+</section>
+
+<section class="panel">
+ <div class="meta"><span class="pill" id="number">READY</span><span id="status">点击「自动播放」开始随机场景</span><span id="counter">0 场</span></div>
+ <div class="stage">
+  <div id="placeholder" class="placeholder"><strong>READY</strong>随机战术场景将自动出现和消失</div>
+  <div id="pitch" class="pitch hidden"></div>
+ </div>
+ <div class="legend"><span><i class="dot"></i> Ian</span><span><i class="tri"></i> 防守者</span><span>虚线箭头 = 防守者移动方向</span></div>
+</section>
+<div class="hint">使用方法：把 iPad 放在 Ian 的侧后方。开始自动播放后，场景随机出现、短暂显示、自动隐藏，再出现下一场景。大人自行控制传球时机，不要让传球时间与场景切换形成固定节奏。</div>
+</main>
+<script>
+const scenarios=[
+{id:"S01",l:1,n:"身后有防守者",d:[{x:140,y:278}]},
+{id:"S02",l:1,n:"左侧有防守者",d:[{x:65,y:205}]},
+{id:"S03",l:1,n:"右侧有防守者",d:[{x:215,y:205}]},
+{id:"S04",l:1,n:"前方有防守者",d:[{x:140,y:92}]},
+{id:"S05",l:2,n:"左侧压力，右侧空间",d:[{x:65,y:205}]},
+{id:"S06",l:2,n:"右侧压力，左侧空间",d:[{x:215,y:205}]},
+{id:"S07",l:2,n:"前方受阻，两侧相对开放",d:[{x:140,y:92}]},
+{id:"S08",l:2,n:"两侧受压，前方相对开放",d:[{x:65,y:205},{x:215,y:205}]},
+{id:"S09",l:3,n:"左后方逼近",d:[{x:65,y:270,m:[112,235]}]},
+{id:"S10",l:3,n:"右后方逼近",d:[{x:215,y:270,m:[168,235]}]},
+{id:"S11",l:3,n:"两个方向的压力",d:[{x:65,y:270,m:[112,235]},{x:215,y:145,m:[170,180]}]},
+{id:"S12",l:3,n:"防守者横向移动",d:[{x:70,y:125,m:[180,125]}]}
+];
+let running=false,sceneTimer=null,gapTimer=null,lastId=null,count=0,sequence=[];
+const $=id=>document.getElementById(id);
+function choose(){
+ const level=$("level").value;
+ let pool=scenarios.filter(s=>level==="all"||String(s.l)===level);
+ let options=pool.filter(s=>s.id!==lastId);
+ if(!options.length)options=pool;
+ const s=options[Math.floor(Math.random()*options.length)];
+ lastId=s.id;return s;
+}
+function draw(s){
+ const defenders=s.d.map(d=>{
+  let move="";
+  if(d.m){
+   move=`<path d="M${d.x} ${d.y} Q${(d.x+d.m[0])/2} ${(d.y+d.m[1])/2-12} ${d.m[0]} ${d.m[1]}" fill="none" stroke="#ffe09a" stroke-width="3" stroke-dasharray="6 5" marker-end="url(#arrow)"/>`;
+  }
+  return move+`<path d="M${d.x} ${d.y-13} L${d.x+13} ${d.y+11} L${d.x-13} ${d.y+11} Z" fill="#f4bd4f" stroke="#382b10" stroke-width="2"/>`;
+ }).join("");
+ return `<svg viewBox="0 0 280 340" role="img" aria-label="足球俯视战术场景">
+ <defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="none" stroke="#ffe09a" stroke-width="1.3"/></marker></defs>
+ <rect x="4" y="4" width="272" height="332" rx="3" fill="#287653" stroke="#eef5ef" stroke-width="2"/>
+ <path d="M4 170 H276 M140 4 V336" stroke="#e4eee8" stroke-width="1.5" opacity=".8"/>
+ <circle cx="140" cy="170" r="37" fill="none" stroke="#e4eee8" stroke-width="1.5" opacity=".8"/>
+ <rect x="87" y="4" width="106" height="37" fill="none" stroke="#e4eee8" stroke-width="1.5"/>
+ <rect x="87" y="299" width="106" height="37" fill="none" stroke="#e4eee8" stroke-width="1.5"/>
+ ${defenders}
+ <circle cx="140" cy="208" r="14" fill="#fff" stroke="#18251d" stroke-width="2.5"/>
+ <text x="140" y="213" font-size="12" font-weight="800" text-anchor="middle" fill="#183b2a">I</text>
+ </svg>`;
+}
+function hide(){
+ $("pitch").classList.add("hidden");$("placeholder").classList.remove("hidden");
+ $("placeholder").innerHTML="<strong>SCENE HIDDEN</strong>等待下一场景";
+}
+function showOne(){
+ const s=choose();count++;
+ $("number").textContent=`${s.id} · LEVEL ${s.l}`;
+ $("status").textContent=s.n;
+ $("counter").textContent=`${count} 场`;
+ $("pitch").innerHTML=draw(s);$("pitch").classList.remove("hidden");
+ $("placeholder").classList.add("hidden");
+ sceneTimer=setTimeout(()=>{
+  hide();
+  if(running)gapTimer=setTimeout(showOne,Number($("gap").value));
+ },Number($("duration").value));
+}
+function stopTimers(){clearTimeout(sceneTimer);clearTimeout(gapTimer);sceneTimer=gapTimer=null;}
+function start(){if(running)return;running=true;$("play").disabled=true;$("pause").disabled=false;$("status").textContent="自动播放中";showOne();}
+function pause(){running=false;stopTimers();hide();$("play").disabled=false;$("pause").disabled=true;$("status").textContent="已暂停";}
+$("play").addEventListener("click",start);
+$("pause").addEventListener("click",pause);
+$("next").addEventListener("click",()=>{stopTimers();if(!running){running=true;$("play").disabled=true;$("pause").disabled=false;}showOne();});
+$("level").addEventListener("change",()=>{lastId=null;});
+$("full").addEventListener("click",async()=>{try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();else await document.exitFullscreen();}catch(e){$("status").textContent="请通过 Safari 页面菜单使用全屏显示";}});
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&running)pause();});
+</script>
+</body>
+</html>
