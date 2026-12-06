@@ -100,6 +100,8 @@ function segDist(p,a,b){
 // 方位:相对 Ian 的角度(度),0=正前,正=右,负=左
 const ZONES={BRn:[105,150],BLn:[-150,-105],F:[-12,12],FR:[28,62],R:[78,102],BR:[118,152],B:[168,192],BL:[-152,-118],L:[-102,-78],FL:[-62,-28]};
 const zr=z=>Array.isArray(z)?z:ZONES[z];
+const ZFL=[-50,-28], ZFR=[28,50];   // S01 的接应队友:正前偏左 / 正前偏右(比 FL/FR 更靠前)
+const ZFL2=[-40,-18], ZFR2=[18,40]; // S02 的接应队友:离 Ian 较远、靠近对方禁区
 const polar=(ang,d)=>{ const a=ang*Math.PI/180; return {x:IAN.x+d*Math.sin(a), y:IAN.y-d*Math.cos(a)}; };
 
 // ---------- 模板:元素 = 防守者(数量/位置/状态)+ 队友(数量/位置)+ 进攻空间 + 路线状态 ----------
@@ -112,14 +114,16 @@ const polar=(ang,d)=>{ const a=ang*Math.PI/180; return {x:IAN.x+d*Math.sin(a), y
 // front:'clear'(正前方向球门无人)| 'blocked'(正前方被封堵)
 const scenarios=[
 // ===== Level 1:识别压力与空间(前方 = 对方半场)=====
-{id:'S01',l:1,n:'身后逼抢,前方开放',kind:'观察重点',focus:'是否意识到身后压力?能否利用前方空间?',
- tight:1,defs:[{z:'BRn',d:[32,42],st:'press',endD:[14,21]}],mates:[{zs:['FL','FR'],d:[72,92]}],
- opts:[{k:'dribble',ang:[-10,10],len:[60,80],main:1,label:'带球向正前方推进',note:'身后 2 到 3 米有人贴身逼抢,但前方是开放的,可以顺势向前。'},{k:'pass',mate:0,label:'传给 A({A})',note:'队友在前方,可以一脚出球。'}],
- ask:['接球前你知道身后有人吗?他在哪一侧?','前面哪里是空的?']},
-{id:'S02',l:1,n:'身后防守,前方开放',kind:'观察重点',focus:'防守者离得不近,是否利用这段距离观察前方的传球路线和空间?',
- defs:[{z:'BRn',d:[50,62]}],mates:[{zs:['FL','FR'],d:[72,92]},{zs:['FL','FR'],d:[72,92],opp:1,opt:1}],
- opts:[{k:'pass',mate:0,main:1,label:'传给 A({A})',note:'防守者在斜后方且有一定距离,A 的传球路线是畅通的。'},{k:'pass',mate:1,main:1,label:'传给 B({B})',note:'B 的传球路线同样畅通。'},{k:'dribble',ang:[-10,10],len:[60,80],label:'带球向正前方推进',note:'前方开放,也可以自己推进。'}],
- ask:['防守者在哪?离你多远?','前面有几个队友?哪条路线是畅通的?']},
+{id:'S01',l:1,n:'身后逼抢,前方有接应',kind:'观察重点',focus:'是否意识到身后(背后)的压力,并找到前方的接应队友?',
+ tight:1,laneMin:11,front:'blocked',defs:[{z:[-18,18],d:[32,42],st:'press',endD:[14,21]}],mates:[{zs:[ZFL,ZFR],d:[72,92]}],
+ opts:[{k:'pass',mate:0,main:1,label:'传给 A({A})接应',note:'防守者在你和守门员之间 2 到 3 米贴身逼抢,前方的 A 是接应点,一脚出球。'}],
+ risky:[{label:'转身强行向前',note:'防守者就在你和球门之间,正面硬突破容易丢球。'}],
+ ask:['接球前你知道背后有人吗?他在你和球门之间的哪个位置?','前方哪位队友可以接应?']},
+{id:'S02',l:1,deep:1,n:'身后防守,前方有接应',kind:'观察重点',focus:'防守者离得不近,是否利用这段距离观察前场靠近禁区的接应队友和传球路线?',
+ front:'blocked',defs:[{z:[-18,18],d:[50,62]}],mates:[{zs:[ZFL2,ZFR2],d:[120,160]},{zs:[ZFL2,ZFR2],d:[120,160],opp:1,opt:1}],
+ opts:[{k:'pass',mate:0,main:1,label:'传给 A({A},靠近禁区)接应',note:'防守者在你和守门员之间,但有一定距离;A 在前场靠近对方禁区,传球路线畅通,是进攻的接应点。'},{k:'pass',mate:1,main:1,label:'传给 B({B},靠近禁区)接应',note:'B 同样在禁区附近,传球路线畅通。'}],
+ risky:[{label:'转身强行向前',note:'防守者正好挡在你和球门之间,正面硬突破不划算。'}],
+ ask:['防守者在你和球门之间的哪个位置?离你多远?','前面有几个接应的队友?哪条路线是畅通的?']},
 {id:'S03',l:1,nomirror:true,n:'左侧逼抢,右侧开放',kind:'观察重点',focus:'是否识别右侧空间,而不是习惯性向左转身?',
  defs:[{z:'FL',d:[55,72],st:'press',pk:[.15,.28]}],mates:[{z:[30,50],d:[72,92]}],
  opts:[{k:'dribble',ang:[58,82],len:[55,70],main:1,label:'向右侧带球摆脱',note:'左前方有人逼抢,右侧开放,背离压力。'},{k:'pass',mate:0,main:1,label:'传给 A(右前方)',note:'队友在右前方,线路畅通。'}],
@@ -293,7 +297,7 @@ function tryBuild(t){
   const mateOpen=m=>Math.min(...E.map(e=>dist(e,m)))>=50;
   // 在出球/带球方向“身后”的防守者不会挡住路线(例如贴在 Ian 背后的逼抢者)
   const ahead=(e,to)=>((to.x-IAN.x)*(e.x-IAN.x)+(to.y-IAN.y)*(e.y-IAN.y))>=0;
-  const laneClear=m=>Math.min(...E.filter(e=>ahead(e,m)).map(e=>segDist(e,IAN,m)),999)>=18;
+  const laneClear=m=>Math.min(...E.filter(e=>ahead(e,m)).map(e=>segDist(e,IAN,m)),999)>=(t.laneMin||18);
   const corridorClear=to=>inB(to)&&Math.min(...E.filter(e=>ahead(e,to)).map(e=>segDist(e,IAN,to)),999)>=22&&E.every(e=>dist(e,to)>=24)&&mates.every(m=>segDist(m,IAN,to)>=22);
   const opts=[];
   for(const o of t.opts){
