@@ -43,16 +43,16 @@ svg{width:100%;height:auto;max-height:62vh;display:block}
 <main>
 <header>
  <div><h1>Ian Attacking Decision Trainer</h1><div class="sub">SCAN → DECIDE · 陪练模式</div></div>
- <span class="pill">iPad / iPhone · V3.3</span>
+ <span class="pill">iPad / iPhone · V3.5</span>
 </header>
 
 <section class="panel toolbar">
  <label>训练等级
   <select id="level">
-   <option value="all">全部(21 个模板)</option>
-   <option value="1">Level 1 · 识别压力与空间(6)</option>
-   <option value="2">Level 2 · 传球、突破与直接推进(7)</option>
-   <option value="3">Level 3 · 动态防守与比赛判断(8)</option>
+   <option value="all">全部(24 个模板)</option>
+   <option value="1">Level 1 · 三路压力与空档(6)</option>
+   <option value="2">Level 2 · 传球、突破与直接推进(9)</option>
+   <option value="3">Level 3 · 动态防守与比赛判断(9)</option>
   </select>
  </label>
  <label>场景切换间隔(±随机抖动)
@@ -76,7 +76,7 @@ svg{width:100%;height:auto;max-height:62vh;display:block}
 </section>
 
 <section class="panel hidden" id="feedbackBox"><div id="feedback"></div></section>
-<div class="hint">用法:大人陪练。点「自动播放」后,场景按设定间隔(带随机抖动)直接切换,没有倒计时和空白间隙。每个场景由模板 + 随机位置/距离/防守者动作生成,并经过足球逻辑检查(传球线路、队友盯防、正前方封堵、每个防守者的移动都必须有目标等)。屏幕上方是对方球门,紫色 GK 是守门员。想聊当前这一球,点「揭晓 / 复盘」(自动切换会暂停),聊完点「下一个 / 继续」。没有对错评分,参考选择只是提示,以教练判断为准。</div>
+<div class="hint">用法:大人陪练。点「自动播放」后,场景按设定间隔(带随机抖动)直接切换,没有倒计时和空白间隙。每个场景由模板 + 随机位置/距离/防守者动作生成,并经过足球逻辑检查(传球线路、队友盯防、正前方封堵、每个防守者要么压迫持球人要么盯防队友等)。屏幕上方是对方球门,紫色 GK 是守门员。想聊当前这一球,点「揭晓 / 复盘」(自动切换会暂停),聊完点「下一个 / 继续」。没有对错评分,参考选择只是提示,以教练判断为准。</div>
 </main>
 <script>
 // ===LOGIC START (无 DOM 依赖,可单独测试)===
@@ -97,61 +97,64 @@ const zr=z=>Array.isArray(z)?z:ZONES[z];
 const polar=(ang,d)=>{ const a=ang*Math.PI/180; return {x:IAN.x+d*Math.sin(a), y:IAN.y-d*Math.cos(a)}; };
 
 // ---------- 模板:元素 = 防守者(数量/位置/状态)+ 队友(数量/位置)+ 进攻空间 + 路线状态 ----------
-// defs[]:z 方位区 / d 距离区间(单位);st: static 静止 | press 逼近 | rush 快速上抢 | lateral 横向移动(dir,len);
+// 足球逻辑:每个防守者要么压迫(围抢)Ian,要么盯防某个队友;队友最多 3 人(S24 有后场队友 C)
+// defs[]:z 方位区 / d 距离区间(单位);st: static 静止 | press 逼近 | rush 快速上抢 | goto 去盯某个队友(tgt,k);block:i 封堵 Ian→队友 i 的传球线路;
 //        mark:i = 紧贴队友 i 盯防
 // mates[]:z 方位区 / d 距离区间
 // opts[]:参考选择(main=首选)。k:'pass'(mate)或 'dribble'(ang 角度区间,len 距离区间)
 // risky[]:需要留意的选择。check:'marked'(被盯防)| 'blocked'(被堵)| 'tight'(狭窄)| 无
 // front:'clear'(正前方向球门无人)| 'blocked'(正前方被封堵)
-const T_S02={id:'S02',l:1,nomirror:true,n:'左侧逼抢,右侧开放',kind:'观察重点',focus:'是否识别右侧空间,而不是习惯性向左转身?',
- defs:[{z:'L',d:[42,58]}],mates:[{z:[22,42],d:[95,125]}],
- opts:[{k:'dribble',ang:[58,82],len:[60,75],main:1,label:'向右带球摆脱',note:'右侧有突破通道,背离压力方向。'},{k:'pass',mate:0,label:'传给 A(右前方)',note:'队友在右前方,线路没有被封。'}],
- ask:['压力来自哪一边?','你习惯往哪边转?这次应该往哪边?']};
 const scenarios=[
-// ===== Level 1:识别压力与空间(防守者全部静止)=====
-{id:'S01',l:1,n:'身后逼抢,前方开放',kind:'观察重点',focus:'是否意识到身后压力?能否利用前方空间?',
- defs:[{z:'B',d:[38,52]}],mates:[{z:'FL',d:[85,115]}],front:'clear',
- opts:[{k:'dribble',ang:[-8,8],len:[70,90],main:1,label:'带球向正前方推进',note:'身后有压力,但正前方开放,可以顺势向前。'},{k:'pass',mate:0,label:'传给 A(左前方)',note:'队友在左前方,可以一脚出球。'}],
- ask:['接球前你知道身后有人吗?','前面哪里是空的?']},
-T_S02,
-{...T_S02,id:'S03',nomirror:false,forceMirror:true,noSwap:true,n:'右侧逼抢,左侧开放',focus:'能否向左摆脱,或者将球传给队友?',
- opts:[{k:'dribble',ang:[58,82],len:[60,75],main:1,label:'向左带球摆脱',note:'左侧开放,背离压力。'},{k:'pass',mate:0,label:'传给 A(左前方)',note:'队友在左前方,可以直接出球。'}],
- ask:['压力在哪边?','空间在哪边?你选带球还是传球?']},
-{id:'S04',l:1,n:'正前方防守,侧面有空间',kind:'观察重点',focus:'是否能识别正面推进受阻?',
- defs:[{z:'F',d:[58,80]}],mates:[{z:'L',d:[75,95]}],front:'blocked',
- opts:[{k:'dribble',ang:[32,55],len:[60,80],main:1,label:'向右侧通道推进',note:'正面被堵,右侧通道开放。'},{k:'pass',mate:0,label:'传给 A(左侧)',note:'队友在左侧,可以出球。'}],
- ask:['正前方能不能走?','哪一侧能走?']},
-{id:'S05',l:1,w:.5,n:'两侧压力,中路开放',kind:'观察重点',focus:'能否发现中路纵向进攻机会?',
- defs:[{z:[-100,-60],d:[55,75]},{z:[60,100],d:[55,75]}],mates:[{z:'F',d:[90,115]}],
- opts:[{k:'pass',mate:0,main:1,label:'传给 A(前方中路)',note:'两名防守者在两侧,中路纵向通道开放。'}],
- risky:[{label:'向任意一侧转身',note:'两侧都有压力。'}],
- ask:['左右两边各有什么?','中间有没有通道?']},
-{id:'S06',l:1,w:.6,n:'前方受阻,左右都有队友',kind:'观察重点',focus:'是否扫描两侧,而不是只看一边?',
- defs:[{z:'F',d:[55,75]}],mates:[{z:[-100,-68],d:[85,110]},{z:[68,100],d:[85,110]}],front:'blocked',
+// ===== Level 1:三路(左 / 中 / 右)压力与空档。有时防守者身边有队友(队友被盯),有时只有防守者 =====
+{id:'S01',l:1,n:'左路有压力,中右两路空档',kind:'观察重点',focus:'压力在哪一路?另外两路哪里有空档?',
+ defs:[{z:[-55,-22],d:[48,62]}],mates:[{z:[40,72],d:[70,92]}],
+ opts:[{k:'dribble',ang:[-4,24],len:[60,80],main:1,label:'向中路带球推进',note:'左路被堵,中路和右路是空的。'},{k:'pass',mate:0,label:'传给 A(右侧)',note:'A 在空档一侧,线路畅通。'}],
+ ask:['压力在左、中、右哪一路?','哪两路是空的?']},
+{id:'S02',l:1,n:'左路有压力,防守者身边有队友',kind:'观察重点',focus:'防守者旁边有队友时,这条路还能用吗?另一侧呢?',
+ defs:[{mark:0}],mates:[{z:[-55,-25],d:[72,95]},{z:[40,72],d:[70,92]}],
+ opts:[{k:'pass',mate:1,main:1,label:'传给 B(右侧空档)',note:'B 没人盯,线路畅通。'},{k:'dribble',ang:[-4,22],len:[60,80],label:'向中路带球',note:'中路开放。'}],
+ risky:[{k:'pass',mate:0,check:'marked',label:'传给 A(左前方)',note:'A 被防守者贴身盯住。'}],
+ ask:['左路的队友是不是空的?','哪一路真正是空的?']},
+{id:'S03',l:1,n:'中路有压力,左右两路空档',kind:'观察重点',focus:'正面被堵时,是否看到两侧的空档?',
+ defs:[{z:'F',d:[48,62]}],mates:[{z:[-72,-42],d:[75,98]},{z:[42,72],d:[75,98]}],front:'blocked',
  opts:[{k:'pass',mate:0,main:1,label:'传给 A(左侧)',note:'左侧线路畅通。'},{k:'pass',mate:1,main:1,label:'传给 B(右侧)',note:'右侧线路畅通。'}],
- ask:['你看了几次?两边的队友你都看到了吗?','前方为什么不能直接走?']},
+ ask:['正前方能不能走?','两边你都看到了吗?']},
+{id:'S04',l:1,n:'中路压力,防守者身边有队友',kind:'观察重点',focus:'中路的队友被盯住了,两侧哪里有空档?',
+ defs:[{mark:0}],mates:[{z:'F',d:[72,88]},{z:[-80,-50],d:[78,100]}],
+ opts:[{k:'pass',mate:1,main:1,label:'传给 B(左侧空档)',note:'B 没人盯,线路畅通。'},{k:'dribble',ang:[30,58],len:[60,80],main:1,label:'向右侧空档带球',note:'右侧开放。'}],
+ risky:[{k:'pass',mate:0,check:'marked',label:'传给 A(正前方)',note:'A 被防守者贴身盯住。'}],
+ ask:['正前方的队友是不是空的?','哪一侧有空档?']},
+{id:'S05',l:1,n:'左中两路有压力,右路空档',kind:'观察重点',focus:'两路有压力时,能否找到唯一的空档?',
+ defs:[{z:[-55,-25],d:[48,62]},{z:'F',d:[50,62]}],mates:[{z:[62,85],d:[78,100]}],front:'blocked',
+ opts:[{k:'dribble',ang:[28,55],len:[55,75],main:1,label:'向右路带球',note:'左、中两路有防守者,右路是空的。'},{k:'pass',mate:0,label:'传给 A(右侧)',note:'A 在空档一侧,线路畅通。'}],
+ ask:['哪两路有压力?','哪一路是空的?']},
+{id:'S06',l:1,n:'中右两路有压力,右路防守者身边有队友',kind:'观察重点',focus:'哪一路压力最大?哪一路才是真正的空档?',
+ defs:[{z:'F',d:[50,62]},{mark:1}],mates:[{z:[-78,-48],d:[80,105]},{z:[35,65],d:[75,100]}],front:'blocked',
+ opts:[{k:'pass',mate:0,main:1,label:'传给 A(左侧空档)',note:'左侧没人,线路畅通。'},{k:'dribble',ang:[-34,-12],len:[55,72],label:'向左路带球',note:'左路开放。'}],
+ risky:[{k:'pass',mate:1,check:'marked',label:'传给 B(右前方)',note:'B 被防守者贴身盯住。'}],
+ ask:['右边的队友是不是空的?','哪一路是空的?']},
 // ===== Level 2:传球、突破与直接推进 =====
 {id:'S07',l:2,n:'队友被盯防,自己有突破空间',kind:'决策重点',focus:'是否选择自己带球,而不是盲目传球?',
- defs:[{mark:0}],mates:[{z:'F',d:[85,105]}],
+ defs:[{mark:0}],mates:[{z:'F',d:[72,88]}],
  opts:[{k:'dribble',ang:[28,55],len:[65,85],main:1,label:'自己向右前方带球',note:'右前方开放,队友被盯防。'}],
  risky:[{k:'pass',mate:0,check:'marked',label:'传给 A(正前方)',note:'队友被防守者贴身盯住,传球容易被断。'}],
  ask:['A 是不是空的?','为什么这一球你选带球/传球?']},
-{id:'S08',l:2,w:.5,n:'前方队友无人盯防',kind:'决策重点',focus:'是否及时传球,而不是等到防守者靠近才行动?',
- defs:[{z:'BL',d:[50,68],st:'press',pk:[.3,.45]}],mates:[{z:'F',d:[85,110]}],
- opts:[{k:'pass',mate:0,main:1,label:'一脚传给 A(正前方)',note:'A 无人盯防,传球路线开放;防守者正在逼近,要快。'}],
- ask:['你什么时候发现 A 是空的?','等一等会发生什么?']},
-{id:'S09',l:2,calm:1,n:'正前方进攻通道开放',kind:'决策重点',focus:'是否敢于直接向前进攻,而不是不必要地传球?',
+{id:'S08',l:2,w:.8,n:'单侧压力逼近,另一侧有接应',kind:'决策重点',focus:'压力正在逼近时,能否在被压住之前选择传球或带球?',
+ defs:[{z:[-60,-30],d:[58,78],st:'press',pk:[.25,.4]}],mates:[{z:[40,72],d:[75,98]}],
+ opts:[{k:'pass',mate:0,main:1,label:'一脚传给 A(右侧)',note:'压力来自左路,A 在空档一侧,出球要快。'},{k:'dribble',ang:[-2,24],len:[60,80],main:1,label:'向中路带球',note:'中右都是空的,可以先摆脱再决定。'}],
+ ask:['压力从哪一路来?','你是传还是带?为什么?']},
+{id:'S09',l:2,w:.6,calm:1,deep:1,n:'正前方进攻通道开放(直面门将,仅此一例)',kind:'决策重点',focus:'是否敢于直接向前进攻,而不是不必要地传球?',
  defs:[{mark:0},{mark:1}],mates:[{z:[-100,-75],d:[90,115]},{z:[75,100],d:[90,115]}],front:'clear',
- opts:[{k:'dribble',ang:[-6,6],len:[120,145],main:1,label:'直接带球向球门推进',note:'防守者在两侧,中路通向球门。'}],
+ opts:[{k:'dribble',ang:[-6,6],len:[120,145],main:1,label:'直接带球向球门推进',note:'防守者在两侧盯着队友,中路通向球门;最后还要面对守门员。'}],
  risky:[{label:'传给 A / B',note:'队友身边都有防守者,没必要。'}],
  ask:['中间的路通不通?','有没有必要把球传出去?']},
 {id:'S10',l:2,n:'中路被封,边路队友开放',kind:'决策重点',focus:'是否利用队友转移进攻方向?',
- defs:[{z:'F',d:[55,72]},{z:[22,48],d:[40,65]}],mates:[{z:[-62,-35],d:[95,125]}],front:'blocked',
+ defs:[{z:'F',d:[50,62]},{z:[22,48],d:[40,62]}],mates:[{z:[-62,-35],d:[75,100]}],front:'blocked',
  opts:[{k:'pass',mate:0,main:1,label:'传给 A(左前方)',note:'中路被封,右侧有防守者,左边队友开放。'}],
  risky:[{k:'dribble',ang:[30,55],len:[55,70],check:'blocked',label:'向右侧突破',note:'右侧有防守者,不适合。'}],
  ask:['为什么中路和右侧走不通?','把球给 A 之后进攻方向有什么变化?']},
 {id:'S11',l:2,n:'身后逼抢,侧前方有队友',kind:'决策重点',focus:'能否在接球前决定一脚传球或向左摆脱?',
- defs:[{z:'B',d:[44,56],st:'press',pk:[.3,.42]}],mates:[{z:[30,60],d:[85,115]}],
+ defs:[{z:'B',d:[44,56],st:'press',pk:[.3,.42]}],mates:[{z:[30,60],d:[70,95]}],
  opts:[{k:'pass',mate:0,main:1,label:'一脚传给 A(右前方)',note:'身后逼近,接球前就要决定。'},{k:'dribble',ang:[-60,-35],len:[60,78],main:1,label:'向左前方摆脱',note:'左前方开放。'}],
  ask:['接球前你已经决定了吗?','第一下触球朝向哪里?']},
 {id:'S12',l:2,n:'两人夹击,有回传选择',kind:'决策重点',focus:'是否能及时利用回传摆脱压力?',
@@ -159,9 +162,18 @@ T_S02,
  opts:[{k:'pass',mate:0,main:1,label:'回传给 A(身后偏左)',note:'前方被压缩,回传是安全出口。'}],
  risky:[{label:'强行向前',note:'两名防守者正在合拢。'}],
  ask:['前面还有空间吗?','回传是不是丢人的选择?它帮你解决了什么?']},
+{id:'S22',l:2,n:'左路逼近,中路队友被盯,最右侧有空档',kind:'决策重点',focus:'压力和盯防都集中在左中两路时,能否看到最右侧的空档?',
+ defs:[{z:[-60,-28],d:[55,75],st:'press',pk:[.22,.35]},{mark:1}],mates:[{z:[48,78],d:[80,102]},{z:[8,28],d:[68,84]}],
+ opts:[{k:'pass',mate:0,main:1,label:'传给 A(最右侧)',note:'左路有人逼近,中路的 B 被盯,最右侧 A 才是空档。'}],
+ risky:[{k:'pass',mate:1,check:'marked',label:'传给 B(中路偏右)',note:'B 被防守者贴身盯住。'}],
+ ask:['左路、中路、右路各是什么情况?','哪个队友真正是空的?']},
+{id:'S23',l:2,w:.7,n:'中路防守者逼近,左右都有队友',kind:'决策重点',focus:'压力来自中路,左右两边都有队友,能否快速出球?',
+ defs:[{z:'F',d:[60,80],st:'press',pk:[.2,.32]}],mates:[{z:[-72,-42],d:[75,98]},{z:[42,72],d:[75,98]}],front:'blocked',
+ opts:[{k:'pass',mate:0,main:1,label:'传给 A(左侧)',note:'压力来自中路,左侧线路畅通。'},{k:'pass',mate:1,main:1,label:'传给 B(右侧)',note:'压力来自中路,右侧线路畅通。'}],
+ ask:['防守者从哪来?','左右两边你选哪边?为什么?']},
 // ===== Level 3:动态防守与比赛判断 =====
 {id:'S13',l:3,n:'防守者横向移动',kind:'决策重点',focus:'能否识别防守者移动后留下的空间?',
- defs:[{z:[-85,-55],d:[65,90],st:'goto',tgt:1,k:[.72,.85]}],mates:[{z:[-62,-36],d:[100,125]},{z:[30,60],d:[95,120]}],
+ defs:[{z:[-85,-55],d:[65,90],st:'goto',tgt:1,k:[.78,.88]}],mates:[{z:[-62,-36],d:[100,125]},{z:[30,60],d:[95,120]}],
  opts:[{k:'pass',mate:0,main:1,label:'传给 A(左前方)',note:'防守者横向移动去盯右侧的 B,左侧原来的区域出现空间。'},{k:'dribble',ang:[-55,-30],len:[55,70],label:'向左前方带球',note:'左侧空间打开。'}],
  risky:[{k:'pass',mate:1,check:'marked',label:'传给 B(右前方)',note:'防守者正赶过去盯 B。'}],
  ask:['防守者往哪个方向移动?他为什么往那边去?','他离开后,哪里空了?']},
@@ -169,35 +181,30 @@ T_S02,
  defs:[{z:'F',d:[88,105],st:'rush',pk:[.5,.62]}],mates:[{z:[30,60],d:[100,125]}],
  opts:[{k:'pass',mate:0,main:1,label:'传给 A(斜前方)',note:'防守者冲出来,身后和侧面出现空档。'},{k:'dribble',ang:[-55,-35],len:[75,95],label:'从侧面绕过上抢的防守者',note:'可以利用他冲出去留下的空档。'}],
  ask:['他冲上来之后,他身后有什么?','你准备怎么利用?']},
-{id:'S15',l:3,n:'防守整体向一侧移动',kind:'决策重点',focus:'是否能快速转移进攻方向?',
- defs:[{z:[-100,-70],d:[50,70],st:'press',pk:[.25,.38]},{z:[-62,-38],d:[65,90],st:'goto',tgt:1,k:[.4,.55]},{mark:1}],
+{id:'S15',l:3,n:'两人围抢持球人,另一人盯左侧队友',kind:'决策重点',focus:'防守集中在左侧时,是否能快速转移到右侧空档?',
+ defs:[{z:[-100,-70],d:[50,70],st:'press',pk:[.25,.38]},{z:[-65,-35],d:[62,85],st:'press',pk:[.3,.42]},{mark:1}],
  mates:[{z:[35,65],d:[95,125]},{z:[-68,-42],d:[105,130]}],
- opts:[{k:'pass',mate:0,main:1,label:'传给 A(右前方)转移',note:'防守集中在左侧(逼 Ian、盯 B),右侧形成较大空档。'},{k:'dribble',ang:[40,70],len:[60,80],label:'向右带球',note:'右侧空间大。'}],
- risky:[{k:'pass',mate:1,check:'marked',label:'传给 B(左前方)',note:'B 被防守者围住。'}],
- ask:['对方整体往哪边压?他们在围谁?','空档在哪边?你要怎么利用?']},
+ opts:[{k:'pass',mate:0,main:1,label:'传给 A(右前方)转移',note:'两人围抢 Ian、一人盯 B,防守集中在左侧,右侧形成较大空档。'},{k:'dribble',ang:[40,70],len:[60,80],label:'向右带球',note:'右侧空间大。'}],
+ risky:[{k:'pass',mate:1,check:'marked',label:'传给 B(左前方)',note:'B 被防守者贴身盯住。'}],
+ ask:['几个人在围你?谁在盯 B?','空档在哪边?你要怎么利用?']},
 {id:'S16',l:3,n:'身后逼抢与正面封堵',kind:'决策重点',focus:'能否识别真正安全的出球方向?',
- defs:[{z:'B',d:[44,56],st:'press',pk:[.3,.42]},{z:'F',d:[58,78]}],mates:[{z:[-65,-35],d:[85,115]}],front:'blocked',
+ defs:[{z:'B',d:[44,56],st:'press',pk:[.3,.42]},{z:'F',d:[52,62]}],mates:[{z:[-65,-35],d:[85,115]}],front:'blocked',
  opts:[{k:'pass',mate:0,main:1,label:'传给 A(左前方)',note:'真正安全的出球方向。'}],
  risky:[{k:'dribble',ang:[40,58],len:[55,72],check:'tight',label:'右侧狭窄通道带球',note:'通道很窄,身后还有人逼近,风险较高。'}],
  ask:['前后两个防守者各在哪?','哪条出球路线最安全?']},
-{id:'S17',l:3,calm:1,n:'防守者距离较远,直接进攻机会',kind:'决策重点',focus:'是否抓住时机向球门推进?',
- defs:[{z:[-70,-45],d:[95,120]},{z:[45,70],d:[95,120]}],mates:[{z:[-100,-75],d:[80,100]},{z:[75,100],d:[80,100]}],front:'clear',
- opts:[{k:'dribble',ang:[-6,6],len:[130,150],main:1,label:'直接带球向球门推进',note:'防守者离得远,中路有较长推进通道。'}],
- risky:[{label:'不必要地传给队友',note:'浪费了直接进攻的时机。'}],
- ask:['最近的防守者离你多远?','这个时候该不该把球传出去?']},
 {id:'S18',l:3,n:'多个选择同时存在',kind:'决策重点',focus:'综合判断传球、突破或直接推进,选择最合适的方案。',
- defs:[{z:'F',d:[58,75]},{z:[120,155],d:[48,64],st:'press',pk:[.25,.4]}],mates:[{z:[-58,-32],d:[100,125]},{z:[32,58],d:[100,125]}],front:'blocked',
+ defs:[{z:'F',d:[52,62]},{z:[120,155],d:[48,64],st:'press',pk:[.25,.4]}],mates:[{z:[-58,-32],d:[100,125]},{z:[32,58],d:[100,125]}],front:'blocked',
  opts:[{k:'pass',mate:0,main:1,label:'传给 A(左前方)',note:'左侧传球路线畅通。'},{k:'dribble',ang:[40,62],len:[55,72],main:1,label:'向右侧突破',note:'右侧突破路线存在。'}],
  risky:[{k:'pass',mate:1,label:'传给 B(右前方)',note:'身后右侧有防守者靠近,风险稍高。'}],
  ask:['你同时看到了几个选择?','为什么选这个,而不是另一个?']},
 // ===== 加强场景:避免“看到空位就传” =====
 {id:'S19',l:2,n:'队友看似空位,传球线路被封',kind:'决策重点',focus:'队友身边没人,但传球线路真的畅通吗?',
- defs:[{block:0,t:[.45,.62]},{z:'BL',d:[46,60],st:'press',pk:[.28,.4]}],mates:[{z:[-62,-34],d:[100,125]}],
+ defs:[{block:0,t:[.45,.62]},{z:'BL',d:[46,60],st:'press',pk:[.28,.4]}],mates:[{z:[-62,-34],d:[80,105]}],
  opts:[{k:'dribble',ang:[35,62],len:[60,80],main:1,label:'向右前方带球',note:'右侧开放;传给 A 的线路被防守者横在中间。'}],
  risky:[{k:'pass',mate:0,check:'laneblocked',label:'传给 A(左前方)',note:'A 身边没人,但传球线路上有防守者,容易被断。'}],
  ask:['A 周围有没有人?中间有没有人?','传球线路被什么挡住了?']},
 {id:'S20',l:3,n:'前有封堵,近处队友被盯,出口在身后',kind:'决策重点',focus:'前方和近处队友都不好用时,能否冷静选择安全出口?',
- defs:[{mark:0},{z:'F',d:[55,72]},{z:[60,95],d:[42,56],st:'press',pk:[.25,.38]}],mates:[{z:[-62,-34],d:[95,120]},{z:[135,165],d:[70,95]}],front:'blocked',
+ defs:[{mark:0},{z:'F',d:[50,62]},{z:[60,95],d:[42,56],st:'press',pk:[.25,.38]}],mates:[{z:[-62,-34],d:[95,120]},{z:[135,165],d:[70,95]}],front:'blocked',
  opts:[{k:'pass',mate:1,main:1,label:'回传给 B(身后偏右)',note:'前方被封、A 被盯,回传 B 是安全出口,避免被夹击。'}],
  risky:[{k:'pass',mate:0,check:'marked',label:'传给 A(左前方)',note:'A 被贴身盯防。'}],
  ask:['前方、左前方、右侧各是什么情况?','为什么这一球应该先回传?']},
@@ -205,7 +212,19 @@ T_S02,
  defs:[{mark:0},{z:[-40,-8],d:[55,70],st:'press',pk:[.25,.38]}],mates:[{z:[-58,-32],d:[75,95]},{z:[38,70],d:[120,150]}],
  opts:[{k:'pass',mate:1,main:1,label:'传给 B(右前方远端)',note:'近处的 A 被盯住,远端 B 有空档,需要转移出球。'}],
  risky:[{k:'pass',mate:0,check:'marked',label:'传给 A(左前方)',note:'A 被贴身盯防。'}],
- ask:['近处的队友是不是空的?','你有没有看到更远的队友?']}
+ ask:['近处的队友是不是空的?','你有没有看到更远的队友?']},
+{id:'S24',l:3,n:'持球人和前场队友都被盯死,只能回传',kind:'决策重点',focus:'前面全被盯住时,能否果断回传后场队友,重新组织进攻?',
+ defs:[{z:'F',d:[48,60],st:'press',pk:[.25,.35]},{mark:0},{mark:1}],
+ mates:[{z:[-62,-34],d:[80,102]},{z:[34,62],d:[80,102]},{z:[-165,-130],d:[65,90]}],front:'blocked',
+ opts:[{k:'pass',mate:2,main:1,label:'回传给 C(后场队友)',note:'Ian 被贴身压迫,A、B 都被盯死,C 在后场无人防守,是唯一安全出口。'}],
+ risky:[{k:'pass',mate:0,check:'marked',label:'传给 A(左前方)',note:'A 被贴身盯死。'},{k:'pass',mate:1,check:'marked',label:'传给 B(右前方)',note:'B 被贴身盯死。'},{label:'强行带球',note:'正面有人压迫,硬带容易丢球。'}],
+ ask:['前面的队友是不是都被盯住了?','你自己呢?后面有没有人?']},
+{id:'S25',l:3,n:'两人围抢持球人,前场队友被盯,回传解围',kind:'决策重点',focus:'被两人围抢、前场队友又被盯时,能否用回传摆脱?',
+ defs:[{z:[-100,-75],d:[44,58],st:'press',pk:[.25,.38]},{z:[75,100],d:[44,58],st:'press',pk:[.25,.38]},{mark:0}],
+ mates:[{z:'F',d:[78,98]},{z:[-165,-135],d:[65,90]}],
+ opts:[{k:'pass',mate:1,main:1,label:'回传给 B(身后偏左)',note:'左右两人合围,前场的 A 被盯,回传 B 才能摆脱。'}],
+ risky:[{k:'pass',mate:0,check:'marked',label:'传给 A(正前方)',note:'A 被贴身盯防。'},{label:'强行向前',note:'两侧同时合围,容易被夹击。'}],
+ ask:['几个人在围你?来自哪几个方向?','前面的队友能接球吗?后面呢?']}
 ];
 
 // ---------- 随机构建 + 足球逻辑校验 ----------
@@ -215,7 +234,7 @@ const mateOfDef=d=>d.mark!=null?d.mark:(typeof d.tgt==='number'?d.tgt:null);
 
 function tryBuild(t){
   // 1) 队友
-  const mates=t.mates.map((m,i)=>({...polar(pk(zr(m.z)),pk(m.d)),n:'AB'[i]}));
+  const mates=t.mates.map((m,i)=>({...polar(pk(zr(m.z)),pk(m.d)),n:'ABC'[i]}));
   // 2) 防守者:位置 + 动作。每个移动都有明确目标(Ian 或某个队友),不会无目的地跑向空区
   const defs=t.defs.map(o=>{
     let p;
@@ -242,17 +261,14 @@ function tryBuild(t){
     }
   }
   for(let i=0;i<mates.length;i++){ if(dist(mates[i],IAN)<60) return null; for(let j=i+1;j<mates.length;j++) if(dist(mates[i],mates[j])<45) return null; }
-  // 4) 足球逻辑:每个防守者都要“有事可做”
-  const targets=[IAN,...mates];
+  if(t.l<=2 && !t.deep && mates.some(m=>m.y<125)) return null; // Level 1/2:队友不会站到球门前无人盯防
+  // 4) 足球逻辑:每个防守者要么压迫(围抢)持球人,要么盯防某个队友;移动必须朝向自己的对象
   for(let i=0;i<defs.length;i++){
     const d=defs[i];
-    if(d.m){ // 移动:必须明显靠近它的目标(Ian 或某队友)
-      const tg=d.tgt==='ian'?IAN:mates[d.tgt];
-      if(!(dist(E[i],tg)<=dist(d,tg)-10)) return null;
-    } else if(d.mark==null){ // 静止:必须贴近 Ian、某队友,或卡在 Ian 与球门的线路上(含传球线路封堵)
-      const engaged=targets.some(q=>dist(d,q)<=85) || segDist(d,IAN,GOALPT)<=22;
-      if(!engaged) return null;
-    }
+    const presses=dist(E[i],IAN)<=62;                       // 压迫持球人:决策时刻距 Ian 不超过约 9 米
+    const marks=mates.some(m=>dist(E[i],m)<=30);            // 盯防队友:距队友不超过约 4 米
+    if(!presses && !marks) return null;
+    if(d.m){ const tg=d.tgt==='ian'?IAN:mates[d.tgt]; if(!(dist(E[i],tg)<=dist(d,tg)-10)) return null; }
   }
   if(!t.calm && !E.some(e=>dist(e,IAN)<=100)) return null; // 非“从容”场景:Ian 必须被防守者覆盖到
   // 5) 前方路线校验
@@ -267,7 +283,8 @@ function tryBuild(t){
   for(const o of t.opts){
     const it={...o};
     if(o.k==='dribble') it.to=polar(pk(o.ang),pk(o.len));
-    const ok=o.k==='pass'?(mateOpen(mates[o.mate])&&laneClear(mates[o.mate])):corridorClear(it.to);
+    const tooDeep=t.l<=2&&!t.deep&&it.to&&it.to.y<118;
+    const ok=tooDeep?false:o.k==='pass'?(mateOpen(mates[o.mate])&&laneClear(mates[o.mate])):corridorClear(it.to);
     if(!ok){ if(o.main) return null; continue; }
     opts.push(it);
   }
@@ -380,7 +397,7 @@ function reveal(){
   $('pitch').innerHTML=draw(cur,true);
   const li=o=>`${o.main?'⭐ ':'• '}<b>${o.label}</b>:${o.note}`;
   $('feedback').innerHTML=
-   `<b>${cur.id} · ${cur.n}</b>(Level ${cur.l} · ${['','识别压力与空间','传球、突破与直接推进','动态防守与比赛判断'][cur.l]})<br>`+
+   `<b>${cur.id} · ${cur.n}</b>(Level ${cur.l} · ${['','三路压力与空档','传球、突破与直接推进','动态防守与比赛判断'][cur.l]})<br>`+
    `<b>${cur.kind}</b>:${cur.focus}<hr>`+
    `<b>参考选择</b>(不止一个,以教练判断为准)<br>${cur.opts.map(li).join('<br>')}`+
    (cur.risky.length?`<hr><b>需要留意</b><br>${cur.risky.map(o=>`• <b>${o.label}</b>:${o.note}`).join('<br>')}`:'')+
